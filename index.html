@@ -1,5 +1,5 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>730 Scan</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="icon" type="image/png" sizes="48x48" href="icon-48.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="730 Scan">
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>730 Scan</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="icon" type="image/png" sizes="48x48" href="icon-48.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="730 Scan">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0e13">
@@ -154,6 +154,74 @@ html,body{overflow-x:hidden;max-width:100%}.row{overflow:hidden}.row .t,.row .m{
 .simrow{align-items:flex-start}.simrow>span:first-child{min-width:0;overflow-wrap:break-word;word-break:normal}.simrow>span:last-child,.cl span:last-child,.grp-h .mono,.bar-row .h>span:last-child,.cols>span:last-child,.big,.a{white-space:nowrap!important;flex:none;text-align:right}.simrow,.cl,.cols,.grp-h,.bar-row .h{overflow-wrap:break-word!important}
 .view{padding:0}#v-report,#v-calc{padding:6px}.yslip{padding:10px 8px}.twin{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.twin>div+div{padding-left:10px}.twin .big{font-size:clamp(1rem,6vw,1.4rem)}.twin .cl{font-size:.68rem}.row .t,.row .m{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}.row{overflow:visible}.row .badge{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block}
 #cam-ov[hidden]{display:none!important}
+
+/* ===== Revisione grafica per telefono (2026-11-27) ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-size:16px;line-height:1.5;letter-spacing:.005em}
+.wrap{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+main.wrap{padding-top:12px;gap:12px}
+h2{font-size:1.3rem}h3{font-size:1.08rem}
+.top .wrap:first-child{padding-top:10px;padding-bottom:6px}
+.top h1{font-size:1.4rem}
+.tab{font-size:.72rem;padding:8px 0 7px;gap:4px}
+.tab svg{width:22px;height:22px}
+.card{padding:16px;gap:14px;border-radius:16px}
+.slip{padding:18px 16px 28px;gap:8px}
+.slip .label{font-size:.78rem;letter-spacing:.07em}
+.slip .big{font-size:2rem;line-height:1.15}
+.field>label,.lbl{font-size:.84rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);opacity:.88}
+input[type=text],input[type=date],input[type=number],select,textarea{min-height:48px;font-size:1rem;border-radius:10px}
+.btn{min-height:48px;border-radius:10px;font-size:1rem}
+.btns{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+/* riepilogo: due blocchi a tutta larghezza, uno sotto l'altro, niente colonne strette */
+.twin{grid-template-columns:minmax(0,1fr)!important;gap:14px}
+.twin>div+div{padding-left:0!important;border-left:0!important;border-top:1px dashed var(--line);padding-top:14px}
+.twin .big{font-size:clamp(1.7rem,9vw,2.1rem)}
+.twin .cl{font-size:.9rem;line-height:1.35;margin-top:6px;align-items:baseline;gap:12px}
+.twin .cl span:first-child{color:var(--ink);opacity:.78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.twin .cl span:first-child em{font-style:normal;color:var(--muted)}
+.twin .cl span:last-child{font-weight:600;white-space:nowrap}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:.95rem;padding:5px 0;border-bottom:1px dotted var(--line)}
+.kv span:last-child{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.kv.warn span{color:var(--accent)}
+.kv.sum{border-bottom:0;color:var(--muted);font-size:.84rem;padding-top:8px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:2px}
+.trio span{display:grid;gap:1px;font-size:.72rem;color:var(--muted);background:var(--bg);border-radius:8px;padding:6px 8px}
+.trio b{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:.86rem;color:var(--ink);white-space:nowrap;font-weight:600}
+.bar-row{gap:6px}.bar-row .h{font-size:.92rem;gap:12px;align-items:baseline}
+.bar-row .h>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bar-row .h>span:last-child{font-weight:600}
+.grp{padding:12px 14px 8px}
+.grp-h{font-size:.95rem}
+/* elenco documenti: due righe pulite, importo allineato a destra */
+.row{padding:12px;gap:12px;border-radius:14px;grid-template-columns:52px minmax(0,1fr) auto}
+.thumb{width:52px;height:60px}
+.row .t{font-size:1rem}
+.row .m{font-size:.84rem;line-height:1.35}
+.row .a{font-size:1.02rem}
+.row .badges{margin-top:6px;flex-wrap:nowrap;overflow:hidden}
+.row .badge{flex:0 1 auto;min-width:0;font-size:.72rem;padding:3px 9px}
+.badge{font-size:.72rem}
+/* tabelle e calcolo */
+.simrow{font-size:.92rem;padding:5px 0;gap:14px;align-items:baseline}
+.simrow>span:first-child{line-height:1.3}
+.simrow>span:last-child{font-weight:600}
+.qh{font-size:.8rem;margin-top:20px}
+.note{font-size:.9rem;line-height:1.45;padding:12px 14px;border-radius:12px}
+.small{font-size:.86rem}
+.muted.small{line-height:1.45}
+th,td{padding:9px 8px}
+.yslip{padding:12px 10px}
+#toast{font-size:.92rem}
+.grp>*,.bar-row,.bar-row>*,.grp-h>*{min-width:0}
+.bar-row .h{display:flex}
+.row .badges{flex-wrap:wrap!important;overflow:visible!important;gap:6px}
+.row .badge{overflow:visible!important;text-overflow:clip!important;white-space:nowrap}
+.row .m{white-space:nowrap}
+th.gh{font-size:.62rem;letter-spacing:.02em;padding:6px 2px}
+.simrow.mono>span:first-child,.simrow .rno+*{font-family:var(--f-body)}
+.simrow.mono{font-family:var(--f-body)}
+.simrow.mono>span:last-child{font-family:var(--f-mono)}
 </style>
 <header class="top"><div class="wrap"><h1>730 Scan</h1><span class="sub">Spese detraibili e deducibili</span><span class="sub" id="ver"></span></div>
 <nav class="tabs" aria-label="Sezioni">
@@ -183,11 +251,12 @@ html,body{overflow-x:hidden;max-width:100%}.row{overflow:hidden}.row .t,.row .m{
       <h2>Nuovo documento</h2>
       <p class="muted small">Inquadra il documento intero, su un piano, con luce diretta e senza ombre. Il testo letto va sempre controllato prima di salvare.</p>
       <input type="file" id="inp-camera" accept="image/*" capture="environment" hidden>
-      <input type="file" id="inp-gallery" accept="image/*" hidden>
+      <input type="file" id="inp-gallery" accept="image/*,application/pdf,.pdf" hidden>
       <div class="btns">
         <button class="btn accent" data-act="pick-camera">Scatta foto</button>
-        <button class="btn ghost" data-act="pick-gallery">Dalla galleria</button>
+        <button class="btn ghost" data-act="pick-gallery">Galleria o PDF</button>
       </div>
+      <div class="field"><label for="pdf-page">Pagina del PDF da leggere</label><input type="number" id="pdf-page" min="1" max="999" inputmode="numeric" value="1"></div>
       <label class="checks"><input type="checkbox" id="opt-pos" checked><span>Cerca lo scontrino POS allegato (aggiunge qualche secondo)</span></label>
       <button class="btn ghost" data-act="manual">Inserisci senza foto</button>
       <div id="busy" hidden style="display:grid;gap:8px">
@@ -1429,10 +1498,13 @@ function parseCU(items) {
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-02';
+const APP_VERSION = '2026-11-27';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const eur = n => (n || 0).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
+const DOC_SHORT = { scontrino: 'Scontrino', fattura: 'Fattura', parcella: 'Parcella', bolletta: 'Bolletta', assicurazione: 'Assicurazione', mutuo: 'Mutuo', farmacia: 'Farmacia', altro: 'Altro' };
+/* etichetta breve del rigo per le liste strette: «E1 · Spese sanitarie» */
+const catShort = k => { const l = CATS[k] || k, m = l.match(/^(.*?)\s+-\s+(.*)$/); if (!m) return l; const code = m[1].replace(/^E8-E10 cod\. (\d+)$/, 'E8 c.$1').replace(/^E26 cod\. (\d+)$/, 'E26 c.$1'); let t = m[2].replace(/\s*\(stipulati[^)]*\)/i, '').replace(/\s*\(entro[^)]*\)/i, ''); if (t.length > 34) t = t.slice(0, 33).replace(/\s+\S*$/, '') + '…'; return code + ' · ' + t; };
 const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const fmtDate = iso => { if (!iso) return '-'; const p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1710,11 +1782,12 @@ function slipHtml(list, f, title) {
   const box = (rg, lbl) => {
     const ks = Object.keys(by).filter(k => regimeOf(k) === rg).sort((a, b) => order.indexOf(a) - order.indexOf(b));
     return '<div><div class="label">' + lbl + '</div><div class="big">' + eur(t[rg]) + '</div>' +
-      (ks.length ? ks.map(k => '<div class="cl"><span>' + esc(CATS[k]) + ' (' + by[k].n + ')</span><span>' + eur(by[k].v) + '</span></div>' + (by[k].r > 0 && net ? '<div class="cl"><span>di cui rimborsato (già sottratto)</span><span>' + eur(by[k].r) + '</span></div>' : '')).join('') : '<div class="cl"><span>nessun documento</span><span></span></div>') + '</div>';
+      (ks.length ? ks.map(k => '<div class="cl"><span title="' + esc(CATS[k]) + '">' + esc(catShort(k)) + ' <em>(' + by[k].n + ')</em></span><span>' + eur(by[k].v) + '</span></div>' + (by[k].r > 0 && net ? '<div class="cl"><span>di cui rimborsato (già sottratto)</span><span>' + eur(by[k].r) + '</span></div>' : '')).join('') : '<div class="cl"><span>nessun documento</span><span></span></div>') + '</div>';
   };
+  const kv = (a, b, cls) => '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
   return '<div class="label">' + title + '</div><div class="twin">' + box('det', 'Detraibili') + box('ded', 'Deducibili') + '</div><div class="cut"></div>' +
-    '<div class="cols"><span>Da classificare ' + eur(t.none) + '</span><span>Totale speso ' + eur(spent) + '</span></div>' +
-    '<div class="cols"><span>Non ammesso ' + eur(non) + '</span><span>' + (net ? 'Rimborsato ' + eur(refunded) : '') + '</span></div><div class="cols"><span>' + list.length + (list.length === 1 ? ' documento' : ' documenti') + ' · ' + new Set(list.map(d => d.cf || '-')).size + ' persone/CF</span></div>';
+    kv('Totale speso', eur(spent)) + kv('Non ammesso', eur(non)) + (net ? kv('Rimborsato', eur(refunded)) : '') + (t.none > 0 ? kv('Da classificare', eur(t.none), 'warn') : '') +
+    '<div class="kv sum"><span>' + list.length + (list.length === 1 ? ' documento' : ' documenti') + ' · ' + new Set(list.map(d => d.cf || '-')).size + (new Set(list.map(d => d.cf || '-')).size === 1 ? ' persona' : ' persone') + '</span></div>';
 }
 function catsHtml(list) {
   const by = {}; list.forEach(d => { const o = by[d.category] = by[d.category] || { v: 0, n: 0, g: 0, r: 0 }; o.v += val(d); o.g += d.deductible; o.r += d.refund || 0; o.n++; });
@@ -1724,7 +1797,7 @@ function catsHtml(list) {
     if (!ks.length) return '';
     const sub = ks.reduce((s, k) => s + by[k].v, 0);
     return '<div class="grp"><div class="grp-h"><strong>' + esc(title) + '</strong><span class="mono">' + eur(sub) + '</span></div>' +
-      ks.map(k => '<div class="bar-row"><div class="h"><span>' + esc(CATS[k]) + ' <span class="muted small">· ' + by[k].n + ' doc.</span></span><span class="mono">' + eur(by[k].v) + '</span></div><div class="bar"><i style="width:' + Math.max(3, Math.round(by[k].v / max * 100)) + '%"></i></div>' + ($('f-basis').value === 'tot' ? '' : '<div class="small muted mono">Ammesso ' + eur(by[k].g) + ' · rimborsato ' + eur(by[k].r) + ' · netto ' + eur(by[k].g - by[k].r) + '</div>') + '</div>').join('') + '</div>';
+      ks.map(k => '<div class="bar-row"><div class="h"><span title="' + esc(CATS[k]) + '">' + esc(catShort(k)) + ' <span class="muted small">· ' + by[k].n + ' doc.</span></span><span class="mono">' + eur(by[k].v) + '</span></div><div class="bar"><i style="width:' + Math.max(3, Math.round(by[k].v / max * 100)) + '%"></i></div>' + ($('f-basis').value === 'tot' ? '' : '<div class="trio"><span>Ammesso<b>' + eur(by[k].g) + '</b></span><span>Rimborsato<b>' + eur(by[k].r) + '</b></span><span>Netto<b>' + eur(by[k].g - by[k].r) + '</b></span></div>') + '</div>').join('') + '</div>';
   }).join('');
 }
 
@@ -1748,12 +1821,12 @@ function renderDocs() {
   const sorted = [...docs].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   let lastY = null;
   list.innerHTML = sorted.sort((a, b) => (fyOf(b) || '').localeCompare(fyOf(a) || '') || (b.date || '').localeCompare(a.date || '')).map(d => {
-    const yh = fyOf(d) !== lastY ? (lastY = fyOf(d), '<h4 class="qh yhead" style="background:' + yearTint(lastY, 0.28) + '">Anno ' + esc(lastY || '—') + ' <span class="muted sm">· ' + docs.filter(x => fyOf(x) === lastY).length + ' documenti</span></h4>') : '';
+    const yh = fyOf(d) !== lastY ? (lastY = fyOf(d), '<h4 class="qh yhead" style="background:' + yearTint(lastY, 0.28) + '">Anno ' + esc(lastY || '—') + ' <span class="muted sm">· ' + (n => n + (n === 1 ? ' documento' : ' documenti'))(docs.filter(x => fyOf(x) === lastY).length) + '</span></h4>') : '';
     const img = d.image ? '<img class="thumb" src="' + d.image + '" alt="">' : '<div class="thumb empty">no foto</div>';
     return yh + '<div class="row" style="background:' + yearTint(fyOf(d), 0.12) + '" role="button" tabindex="0" data-act="edit" data-id="' + esc(d.id) + '">' + img +
-      '<div style="min-width:0"><div class="t">' + esc(d.supplier || d.note || DOC_TYPES[d.type]) + '</div><div class="m">' + fmtDate(d.date) + (d.fiscalYear ? ' · competenza ' + d.fiscalYear : '') + ' · ' + esc(DOC_TYPES[d.type]) + '</div>' +
+      '<div style="min-width:0"><div class="t">' + esc(d.supplier || d.note || DOC_TYPES[d.type]) + '</div><div class="m">' + fmtDate(d.date) + (d.fiscalYear ? ' · competenza ' + d.fiscalYear : '') + ' · ' + esc(DOC_SHORT[d.type] || DOC_TYPES[d.type]) + '</div>' +
       ((d.summary || (d.supplier && d.note)) ? '<div class="m">' + esc(d.summary || d.note) + '</div>' : '') +
-      '<div class="badges"><span class="badge ' + regimeOf(d.category) + '">' + esc(CATS[d.category]) + '</span>' + (d.refund > 0 ? '<span class="badge ex">Rimborsato ' + eur(d.refund) + '</span>' : '') + (d.posAmount != null ? '<span class="badge">POS ' + eur(d.posAmount) + '</span>' : '') + (d.cf ? '<span class="badge">' + esc(personLabel(d.cf)) + '</span>' : '') + (d.demo ? '<span class="badge ex">esempio</span>' : '') + '</div></div>' +
+      '<div class="badges"><span class="badge ' + regimeOf(d.category) + '" title="' + esc(CATS[d.category]) + '">' + esc(catShort(d.category)) + '</span>' + (d.refund > 0 ? '<span class="badge ex">Rimborsato ' + eur(d.refund) + '</span>' : '') + (d.posAmount != null ? '<span class="badge">POS ' + eur(d.posAmount) + '</span>' : '') + (d.cf ? '<span class="badge">' + esc(personLabel(d.cf)) + '</span>' : '') + (d.demo ? '<span class="badge ex">esempio</span>' : '') + '</div></div>' +
       '<div class="a" style="text-align:right">' + eur(eff(d)) + (eff(d) < d.amount - 0.005 ? '<div class="small muted" style="font-weight:400">su ' + eur(d.amount) + '</div>' : '') + '</div></div>';
   }).join('');
 }
@@ -1930,8 +2003,44 @@ async function deleteDoc(btn) {
 }
 
 /* ---------- Scansione ---------- */
+/* PDF: se contiene il testo si legge direttamente (più preciso dell'OCR), altrimenti la pagina viene resa come immagine e letta con l'OCR */
+async function handlePdf(file) {
+  const pn = Math.max(1, parseInt(($('pdf-page') || {}).value, 10) || 1);
+  setBusy(true, 'Apro il PDF…', 0.05);
+  let dataUrl = null, parsed = null, err = null, canvas = null;
+  try {
+    const lib = await loadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const page = await doc.getPage(Math.min(pn, doc.numPages));
+    if (pn > doc.numPages) toast('Il PDF ha ' + doc.numPages + ' pagine: letta l’ultima');
+    else if (doc.numPages > 1) toast('Letta la pagina ' + pn + ' di ' + doc.numPages + ' (cambia numero pagina in Scansiona)');
+    const vp1 = page.getViewport({ scale: 1 }), sc = Math.min(3, 1800 / Math.max(vp1.width, vp1.height));
+    canvas = document.createElement('canvas'); const vp = page.getViewport({ scale: sc }); canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    const cx = canvas.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: cx, viewport: vp }).promise;
+    const th = scaled(canvas, Math.min(1600, Math.max(canvas.width, canvas.height))); dataUrl = th.toDataURL('image/jpeg', 0.72); th.width = 0;
+    const tc = await page.getTextContent(), items = tc.items.map(i => ({ s: (i.str || '').trim(), x: i.transform[4], y: i.transform[5], h: Math.hypot(i.transform[2], i.transform[3]) || 8 })).filter(i => i.s);
+    items.sort((a, b) => b.y - a.y || a.x - b.x);
+    const rows = []; items.forEach(i => { const r = rows.find(r => Math.abs(r.y - i.y) < Math.max(2, i.h * 0.45)); if (r) r.it.push(i); else rows.push({ y: i.y, it: [i] }); });
+    rows.sort((a, b) => b.y - a.y);
+    const text = rows.map(r => r.it.sort((a, b) => a.x - b.x).map(i => i.s).join('  ')).join('\n');
+    const cfs = people.map(p => p.cf);
+    if (text.replace(/\s/g, '').length >= 60) {
+      parsed = applySupplierDir(parseDocument(text, cfs), supplierDirectory(docs), text);
+      parsed.pdfText = true;
+    } else {
+      setBusy(true, 'Il PDF è una scansione: lettura OCR…', 0.2);
+      enhance(canvas);
+      parsed = await runOcr(canvas, (t, p) => setBusy(true, t, p));
+    }
+  } catch (e) { err = e; }
+  if (canvas) canvas.width = 0;
+  setBusy(false);
+  if (!dataUrl && err) { toast('PDF non leggibile: ' + (err.message || err)); return; }
+  openEditor({ image: dataUrl, parsed, err });
+}
 async function handleFile(file) {
   if (!file) return;
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')) return handlePdf(file);
   setBusy(true, 'Preparo l’immagine…', 0.02);
   let prep;
   try { prep = await prepareImage(file); } catch (e) { setBusy(false); toast(e.message); return; }
@@ -2367,7 +2476,7 @@ function renderReport() {
   let h;
   if (M.cats.length <= 4) {
     /* righe = persone, colonne = righi del 730 */
-    const grp = [['det', 'Detrazioni'], ['ded', 'Deduzioni']].map(([rg, t]) => [rg, t, M.cats.filter(k => regimeOf(k) === rg).length]).filter(g => g[2]);
+    const grp = [['det', 'Detraz.'], ['ded', 'Deduz.']].map(([rg, t]) => [rg, t, M.cats.filter(k => regimeOf(k) === rg).length]).filter(g => g[2]);
     h = '<table class="fit"><thead><tr><th></th>' + grp.map(g => '<th class="gh ' + g[0] + '" colspan="' + g[2] + '">' + g[1] + '</th>').join('') + '<th></th></tr>';
     h += '<tr><th>Persona</th>' + M.cats.map(k => '<th title="' + esc(CATS[k]) + '">' + esc(shortCat(k)) + '</th>').join('') + '<th>Totale</th></tr></thead><tbody>';
     M.keys.forEach(k => { h += '<tr><td>' + pl(k) + '</td>' + M.cats.map(c => cell(M.rows[k].t[c])).join('') + '<td class="num"><strong>' + eur(M.rows[k].sum) + '</strong></td></tr>'; });
@@ -2397,7 +2506,7 @@ function exportCSV() {
   const list = sortedForExport(filtered()); if (!list.length) return toast('Nessun documento nel filtro');
   const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
   const rows = [['Data', 'Codice fiscale', 'Persona', 'Tipologia', 'Fornitore', 'P.IVA fornitore', 'Sunto', 'Rigo', 'Regime', 'Totale', 'Importo ammesso', 'Rimborsato', 'Importo netto', 'Non ammesso', 'Anno fiscale', 'Importo POS', 'Note'].map(q).join(';')];
-  const f2 = n => n.toFixed(2).replace('.', ',');
+  const f2 = n => eur(n);
   list.forEach(d => rows.push([fmtDate(d.date), d.cf, personName(d.cf), DOC_TYPES[d.type], d.supplier, d.supplierVat, d.summary, CATS[d.category], REGIME_LABEL[regimeOf(d.category)], f2(d.amount), f2(d.deductible), f2(d.refund || 0), f2(eff(d)), f2(d.amount - d.deductible), fyOf(d), d.posAmount != null ? f2(d.posAmount) : '', d.note].map(q).join(';')));
   saveBlob(new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), '730_documenti_' + todayISO() + '.csv');
   toast('CSV creato');
@@ -2701,5 +2810,7 @@ $('v-edit').addEventListener('input', ev => { if (ev.target.id === 'e-amount' ||
   go('docs');
 })();
 })();
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-</script></html>
+</script>
+</body></html>
