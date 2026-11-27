@@ -296,7 +296,16 @@ details.rdet[open]>summary>span:first-child::after{content:"▴"}
 .dli .ds em{color:var(--muted);font-style:normal}
 .dli .dv{font-family:var(--f-mono);font-weight:600;white-space:nowrap}
 .rtool{margin-bottom:8px}
+/* pagina di avvio */
+#splash{position:fixed;inset:0;z-index:20000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:var(--bg);transition:opacity .4s ease}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{width:128px;height:128px;border-radius:28px;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:spin-in .6s ease both}
+.sp-t{font-family:var(--f-head);font-weight:800;font-size:1.7rem;letter-spacing:.01em;animation:fade-up .6s .15s ease both}
+.sp-s{color:var(--muted);font-size:1rem;line-height:1.4;animation:fade-up .6s .3s ease both}
+@keyframes spin-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+@keyframes fade-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 </style>
+<div id="splash" role="presentation"><img src="icon-192.png" alt="" width="128" height="128" onerror="this.style.display='none'"><div class="sp-t">730 Scan</div><div class="sp-s">Gestione scontrini e spese<br>per modello 730</div></div>
 <header class="top"><div class="wrap"><h1>730 Scan</h1><span class="sub">Spese detraibili e deducibili</span><span class="sub" id="ver"></span></div>
 <nav class="tabs" aria-label="Sezioni">
   <div class="wrap">
@@ -1616,7 +1625,7 @@ function compareTs(rows, docs) {
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-27.6';
+const APP_VERSION = '2026-11-27.7';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -3006,6 +3015,8 @@ $('v-edit').addEventListener('input', ev => { if (ev.target.id === 'e-amount' ||
   await loadProfiles();
   if (docs.some(d => d.demo)) await clearDemo(true); /* i dati di esempio non fanno più parte dell'app: si tolgono se presenti */
   go('docs');
+  /* pagina di avvio: resta circa due secondi dall'apertura, poi sfuma (un tocco la chiude subito) */
+  { const sp = document.getElementById('splash'); if (sp) { const hide = () => { sp.classList.add('out'); setTimeout(() => sp.remove(), 450); }; sp.addEventListener('click', hide); setTimeout(hide, Math.max(300, 1900 - performance.now())); } }
 })();
 })();
 
