@@ -284,6 +284,18 @@ th.gh{font-size:.62rem;letter-spacing:.02em;padding:6px 2px}
 .pk-it:active{background:var(--raise)}
 .pk-it.on{background:var(--tint);color:var(--primary);font-weight:600}
 .pk-it.on::after{content:"✓";font-weight:700;flex:none}
+/* dettaglio documenti nel report */
+details.rdet>summary{list-style:none;cursor:pointer}
+details.rdet>summary::-webkit-details-marker{display:none}
+details.rdet>summary>span:first-child::after{content:"▾";margin-left:6px;color:var(--muted);font-size:.8em}
+details.rdet[open]>summary>span:first-child::after{content:"▴"}
+.dl{display:grid;gap:2px;padding:4px 0 8px 14px;border-bottom:1px dotted var(--line)}
+.dli{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;text-align:left;width:100%;padding:7px 8px;border:0;border-radius:8px;background:var(--raise);color:var(--ink);font-family:var(--f-body);font-size:.86rem;cursor:pointer}
+.dli .dd{color:var(--muted);font-family:var(--f-mono);font-size:.78rem;white-space:nowrap}
+.dli .ds{overflow-wrap:anywhere}
+.dli .ds em{color:var(--muted);font-style:normal}
+.dli .dv{font-family:var(--f-mono);font-weight:600;white-space:nowrap}
+.rtool{margin-bottom:8px}
 </style>
 <header class="top"><div class="wrap"><h1>730 Scan</h1><span class="sub">Spese detraibili e deducibili</span><span class="sub" id="ver"></span></div>
 <nav class="tabs" aria-label="Sezioni">
@@ -1549,7 +1561,7 @@ function parseCU(items) {
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-27.4';
+const APP_VERSION = '2026-11-27.5';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -2509,6 +2521,13 @@ function renderCalc() {
   h += '<p class="muted small">Tutti i righi sono in euro interi, come nel modello. Il saldo considera un solo reddito complessivo: altri crediti (bonus, residui di anni precedenti, IMU, cedolare secca, altri quadri) non sono inclusi. I righi seguono il prospetto 730-3 dei redditi 2025; negli anni successivi la numerazione può cambiare di poco.</p>';
   out.innerHTML = h;
 }
+/* dettaglio dei documenti sotto ogni rigo del report (si apre con un tocco) */
+function docLines(ds) {
+  return '<div class="dl">' + [...ds].sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(d => '<button type="button" class="dli" data-act="edit" data-id="' + esc(d.id) + '"><span class="dd">' + esc(isoToIt(d.date) || '') + '</span><span class="ds">' + esc(d.supplier || DOC_SHORT[d.type] || 'Documento') + (d.summary ? ' <em>· ' + esc(d.summary) + '</em>' : '') + '</span><span class="dv">' + eur(val(d)) + '</span></button>').join('') + '</div>';
+}
+function rigoLine(c, tot, ds, who) {
+  return '<details class="rdet"><summary class="kv"><span title="' + esc(CATS[c]) + '"><i class="dot ' + regimeOf(c) + '"></i>' + esc(catShort(c)) + ' <em class="muted small">(' + ds.length + ')</em></span><span>' + eur(tot) + '</span></summary>' + (who ? '' : '') + docLines(ds) + '</details>';
+}
 function renderReport() {
   setTimeout(applyYearTint, 0);
   const years = [...new Set(docs.map(fyOf).filter(Boolean))].sort().reverse();
@@ -2523,14 +2542,16 @@ function renderReport() {
   const M = matrixData(list);
   if (!M.cats.length) { $('r-matrix').innerHTML = '<p class="muted small">Nessun documento con un rigo del 730 assegnato.</p>'; $('r-cats').innerHTML = catsHtml(list); return; }
   /* una scheda per persona: nome e totale, codice fiscale per intero, poi un rigo per ogni voce del 730 */
+  const rl = list.filter(d => regimeOf(d.category) !== 'none');
   const pcard = k => {
     const nm = personName(k), r = M.rows[k];
     let x = '<div class="pcard"><div class="ph"><strong>' + esc(nm || (k ? 'Persona' : 'Senza codice fiscale')) + '</strong><span class="mono">' + eur(r.sum) + '</span></div>' + (k ? '<div class="pcf mono">' + esc(k) + '</div>' : '');
-    M.cats.forEach(c => { if (r.t[c]) x += '<div class="kv"><span title="' + esc(CATS[c]) + '"><i class="dot ' + regimeOf(c) + '"></i>' + esc(catShort(c)) + '</span><span>' + eur(r.t[c]) + '</span></div>'; });
+    M.cats.forEach(c => { if (r.t[c]) x += rigoLine(c, r.t[c], rl.filter(d => (d.cf || '') === k && d.category === c)); });
     return x + '</div>';
   };
-  let h = M.keys.map(pcard).join('') + '<div class="pcard ptot"><div class="ph"><strong>Totale</strong><span class="mono">' + eur(M.total) + '</span></div>' + M.cats.map(c => '<div class="kv"><span title="' + esc(CATS[c]) + '"><i class="dot ' + regimeOf(c) + '"></i>' + esc(catShort(c)) + '</span><span>' + eur(M.colTot[c]) + '</span></div>').join('') + '</div>';
+  let h = M.keys.map(pcard).join('') + '<div class="pcard ptot"><div class="ph"><strong>Totale</strong><span class="mono">' + eur(M.total) + '</span></div>' + M.cats.map(c => rigoLine(c, M.colTot[c], rl.filter(d => d.category === c))).join('') + '</div>';
   if (M.nd.length) h += '<p class="small muted" style="margin-top:8px">Non inclusi: ' + M.nd.length + ' document' + (M.nd.length === 1 ? 'o' : 'i') + ' da classificare (' + eur(M.nd.reduce((s, d) => s + val(d), 0)) + ' EUR).</p>';
+  h = '<div class="rtool"><button type="button" class="btn ghost" data-act="toggle-det">Mostra tutti i documenti</button></div>' + h;
   $('r-matrix').innerHTML = h;
   $('r-cats').innerHTML = catsHtml(list);
 }
@@ -2770,6 +2791,7 @@ const ACTIONS = {
   'pick-camera': () => openCamera(),
   'pick-gallery': () => $('inp-gallery').click(),
   manual: () => openEditor({}),
+  'toggle-det': el => { const ds = [...document.querySelectorAll('#r-matrix details.rdet')], open = ds.some(d => !d.open); ds.forEach(d => d.open = open); el.textContent = open ? 'Chiudi tutti i documenti' : 'Mostra tutti i documenti'; },
   edit: el => { const d = docs.find(x => String(x.id) === el.dataset.id); if (d) openEditor({ doc: d }); },
   reparse: () => {
     const p = applySupplierDir(parseDocument(editing.ocr, people.map(x => x.cf), undefined, $('e-type').value, editing.posText), supplierDirectory(docs.filter(x => x.id !== editing.id)), editing.ocr);
