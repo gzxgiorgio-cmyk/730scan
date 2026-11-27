@@ -222,6 +222,51 @@ th.gh{font-size:.62rem;letter-spacing:.02em;padding:6px 2px}
 .simrow.mono>span:first-child,.simrow .rno+*{font-family:var(--f-body)}
 .simrow.mono{font-family:var(--f-body)}
 .simrow.mono>span:last-child{font-family:var(--f-mono)}
+
+/* schede persona del report */
+.pcard{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);display:grid;gap:2px;margin-bottom:10px}
+.pcard .ph{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:1.02rem}
+.pcard .ph .mono{font-weight:700;white-space:nowrap}
+.pcard .pcf{font-size:.8rem;color:var(--muted);letter-spacing:.03em;white-space:nowrap;margin-bottom:6px}
+.pcard .kv{font-size:.92rem}
+.pcard .kv span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .kv:last-child{border-bottom:0}
+.pcard.ptot{background:var(--tint);border-color:var(--primary)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--primary)}
+.dot.ded{background:var(--accent)}.dot.none{background:var(--bad)}
+/* riquadri ammesso/rimborsato/netto: le parole non si spezzano mai, al massimo il riquadro va su un'altra riga */
+.trio{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))!important}
+.trio span{white-space:nowrap;word-break:keep-all;overflow-wrap:normal}
+/* telefono: si usa tutta la larghezza, meno cornici una dentro l'altra */
+@media (max-width:600px){
+  .wrap{padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+  main.wrap{padding-top:8px;gap:10px}
+  .card{padding:12px 10px;border-radius:14px;gap:12px}
+  .slip{padding:16px 12px 26px}
+  .grp{padding:10px 8px 4px;margin:10px 0;border-radius:10px}
+  .view{padding:0!important}
+  #v-report,#v-calc{padding:0!important}
+  .yslip{padding:10px 6px}
+  .simrow{font-size:.9rem;gap:10px;padding:6px 0}
+  .simrow.sub{padding-left:1.2em}
+  .rno{min-width:2.4em}
+  .qh{margin:18px 0 4px}
+  table.fit{font-size:.78rem}
+  table.fit th,table.fit td{padding:8px 3px}
+  .tbl-wrap{margin:0 -4px}
+  details.small summary{padding:6px 0}
+}
+.bar-row .h>.lb2{display:flex;gap:6px;align-items:baseline;overflow:visible;text-overflow:clip}.lb2 .ell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb2 .muted{white-space:nowrap;flex:none}
+.btn.ico{min-width:48px;width:48px;padding:0;flex:none}
+.btn.ico svg{pointer-events:none}
+/* righi del calcolo 730: il numero del rigo resta in una colonna fissa e il testo che va a capo si allinea sotto l'etichetta, non sotto il numero */
+.simrow>span:first-child:has(.rno){padding-left:2.7em;text-indent:-2.7em}
+.simrow .rno{display:inline-block;width:2.7em;min-width:0;text-indent:0;font-weight:700}
+.card>*,.view>*,#r-matrix,#r-cats{min-width:0;max-width:100%}
+.pcard{min-width:0;overflow:hidden}
+.pcard .ph strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard{grid-template-columns:minmax(0,1fr)}.pcard>*{min-width:0}
+.kv{min-width:0}
 </style>
 <header class="top"><div class="wrap"><h1>730 Scan</h1><span class="sub">Spese detraibili e deducibili</span><span class="sub" id="ver"></span></div>
 <nav class="tabs" aria-label="Sezioni">
@@ -419,20 +464,6 @@ th.gh{font-size:.62rem;letter-spacing:.02em;padding:6px 2px}
         <button class="btn ghost" data-act="import-json">Importa backup</button>
       </div>
       <div id="d-status" class="small muted"></div>
-    </div>
-    <div class="card">
-      <h3>Rianalizza i documenti salvati</h3>
-      <p class="muted small">Rilegge il testo già acquisito dei documenti salvati con le regole più recenti (fornitore, prestazione, rigo, importi), senza rifare la scansione. Prima vedi cosa cambierebbe e scegli tu cosa applicare.</p>
-      <div class="btns"><button class="btn" data-act="reanalyze">Controlla i documenti</button></div>
-      <div id="rean-out"></div>
-    </div>
-    <div class="card">
-      <h3>Dati di esempio</h3>
-      <p class="muted small">Per provare report ed esportazioni senza scansionare nulla.</p>
-      <div class="btns">
-        <button class="btn ghost" data-act="seed">Carica esempi</button>
-        <button class="btn danger" id="d-clear" data-act="clear-demo">Rimuovi esempi</button>
-      </div>
     </div>
   </section>
 </main>
@@ -1797,7 +1828,7 @@ function catsHtml(list) {
     if (!ks.length) return '';
     const sub = ks.reduce((s, k) => s + by[k].v, 0);
     return '<div class="grp"><div class="grp-h"><strong>' + esc(title) + '</strong><span class="mono">' + eur(sub) + '</span></div>' +
-      ks.map(k => '<div class="bar-row"><div class="h"><span title="' + esc(CATS[k]) + '">' + esc(catShort(k)) + ' <span class="muted small">· ' + by[k].n + ' doc.</span></span><span class="mono">' + eur(by[k].v) + '</span></div><div class="bar"><i style="width:' + Math.max(3, Math.round(by[k].v / max * 100)) + '%"></i></div>' + ($('f-basis').value === 'tot' ? '' : '<div class="trio"><span>Ammesso<b>' + eur(by[k].g) + '</b></span><span>Rimborsato<b>' + eur(by[k].r) + '</b></span><span>Netto<b>' + eur(by[k].g - by[k].r) + '</b></span></div>') + '</div>').join('') + '</div>';
+      ks.map(k => '<div class="bar-row"><div class="h"><span class="lb2" title="' + esc(CATS[k]) + '"><span class="ell">' + esc(catShort(k)) + '</span><span class="muted small">· ' + by[k].n + ' doc.</span></span><span class="mono">' + eur(by[k].v) + '</span></div><div class="bar"><i style="width:' + Math.max(3, Math.round(by[k].v / max * 100)) + '%"></i></div>' + ($('f-basis').value === 'tot' ? '' : '<div class="trio"><span>Ammesso<b>' + eur(by[k].g) + '</b></span><span>Rimborsato<b>' + eur(by[k].r) + '</b></span><span>Netto<b>' + eur(by[k].g - by[k].r) + '</b></span></div>') + '</div>').join('') + '</div>';
   }).join('');
 }
 
@@ -2067,7 +2098,7 @@ function renderPeople() {
     if (p.rel === 'fig') { const mo = figlioMonths(b, Y, !!p.dis); note = mo == null ? '' : (mo ? 'Detrazione per ' + mo + ' mesi nel ' + Y + ' (dal compimento dei 21 anni' + (p.dis ? '' : ' al mese prima dei 30') + ').' : 'Nel ' + Y + ' non spetta la detrazione per figli (età ' + age + '): sotto i 21 anni vale l\'assegno unico.') + (age != null && age < 24 ? ' Limite di reddito del figlio per essere a carico: 4.000 euro.' : ' Limite di reddito del figlio per essere a carico: 2.840,51 euro.'); }
     if (p.rel === 'con') note = 'Il coniuge è a carico se il suo reddito è fino a 2.840,51 euro e non è separato legalmente.';
     if (p.rel === 'alt') note = 'Spetta solo per gli ascendenti conviventi con reddito fino a 2.840,51 euro.';
-    return '<div class="person" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0"><div class="n">' + esc(p.name || 'Senza nome') + '</div><div class="c">' + cf + ' · ' + n + ' doc.' + (age != null ? ' · ' + age + ' anni' : '') + '</div></div><button class="btn danger" data-act="remove-person" data-cf="' + cf + '">Rimuovi</button></div>' + x + (note ? '<div class="small muted">' + esc(note) + '</div>' : '') + '</div>';
+    return '<div class="person" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0"><div class="n">' + esc(p.name || 'Senza nome') + '</div><div class="c">' + cf + ' · ' + n + ' doc.' + (age != null ? ' · ' + age + ' anni' : '') + '</div></div><button class="btn danger ico" type="button" aria-label="Rimuovi persona" title="Rimuovi persona" data-act="remove-person" data-cf="' + cf + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button></div>' + x + (note ? '<div class="small muted">' + esc(note) + '</div>' : '') + '</div>';
   }).join('');
 }
 async function savePersonField(el) {
@@ -2379,7 +2410,7 @@ function renderCalc() {
   /* tutti i righi del 730 sono in euro interi: ogni valore è arrotondato e i totali sono somme dei righi già arrotondati */
   const r0 = v => Math.round((v || 0) + 1e-9), e0 = v => eur(r0(v));
   const n0 = v => r0(v) !== 0;
-  const rg = (no, lab, val, o) => { o = o || {}; if (!all && !o.always && !n0(val)) return ''; return '<div class="simrow mono' + (o.tot ? ' tot' : '') + '"><span><b class="rno">' + no + '</b> ' + (o.tot ? '<strong>' + lab + '</strong>' : lab) + '</span><span>' + (val == null ? '' : (o.tot ? '<strong>' + e0(val) + '</strong>' : e0(val))) + '</span></div>' + (o.sub || ''); };
+  const rg = (no, lab, val, o) => { o = o || {}; if (!all && !o.always && !n0(val)) return ''; return '<div class="simrow mono' + (o.tot ? ' tot' : '') + '"><span><b class="rno">' + no + '</b>' + (o.tot ? '<strong>' + lab + '</strong>' : lab) + '</span><span>' + (val == null ? '' : (o.tot ? '<strong>' + e0(val) + '</strong>' : e0(val))) + '</span></div>' + (o.sub || ''); };
   const sub = (txt, val) => '<div class="simrow sub"><span class="muted sm">' + txt + '</span><span class="mono muted sm">' + (val == null ? '' : e0(val)) + '</span></div>';
   const head = t => '<h4 class="qh">' + t + '</h4>';
   /* redditi (righi 1-8) */
@@ -2447,7 +2478,7 @@ function renderCalc() {
   h += head('Liquidazione delle imposte del dichiarante');
   const l91 = r60 - r62 - r68, l92 = r72 - r73, l93 = r75 - r76;
   const cd = v => '<span class="muted sm">' + (v < 0 ? 'credito' : v > 0 ? 'debito' : '') + '</span> ';
-  const lq = (no, lab, v) => '<div class="simrow mono"><span><b class="rno">' + no + '</b> ' + lab + '</span><span>' + cd(v) + e0(Math.abs(v)) + '</span></div>';
+  const lq = (no, lab, v) => '<div class="simrow mono"><span><b class="rno">' + no + '</b>' + lab + '</span><span>' + cd(v) + e0(Math.abs(v)) + '</span></div>';
   h += lq(91, 'IRPEF', l91) + lq(92, 'ADDIZIONALE REGIONALE IRPEF', l92) + lq(93, 'ADDIZIONALE COMUNALE IRPEF', l93);
   const tot = l91 + l92 + l93;
   h += '<div class="simrow mono tot"><span><strong>' + (tot > 0 ? 'Importo da versare' : 'Importo che sarà rimborsato') + '</strong></span><span><strong>' + e0(Math.abs(tot)) + '</strong></span></div>';
@@ -2471,23 +2502,14 @@ function renderReport() {
   if (!list.length) { $('r-matrix').innerHTML = '<p class="muted small">Nessun documento con questi filtri.</p>'; $('r-cats').innerHTML = ''; return; }
   const M = matrixData(list);
   if (!M.cats.length) { $('r-matrix').innerHTML = '<p class="muted small">Nessun documento con un rigo del 730 assegnato.</p>'; $('r-cats').innerHTML = catsHtml(list); return; }
-  const pl = k => esc(personLabel(k)) + (k && personName(k) ? '<br><span class="muted mono sm">' + esc(k.slice(0, 6) + '…' + k.slice(-3)) + '</span>' : '');
-  const cell = v => '<td class="num">' + (v ? eur(v) : '–') + '</td>';
-  let h;
-  if (M.cats.length <= 4) {
-    /* righe = persone, colonne = righi del 730 */
-    const grp = [['det', 'Detraz.'], ['ded', 'Deduz.']].map(([rg, t]) => [rg, t, M.cats.filter(k => regimeOf(k) === rg).length]).filter(g => g[2]);
-    h = '<table class="fit"><thead><tr><th></th>' + grp.map(g => '<th class="gh ' + g[0] + '" colspan="' + g[2] + '">' + g[1] + '</th>').join('') + '<th></th></tr>';
-    h += '<tr><th>Persona</th>' + M.cats.map(k => '<th title="' + esc(CATS[k]) + '">' + esc(shortCat(k)) + '</th>').join('') + '<th>Totale</th></tr></thead><tbody>';
-    M.keys.forEach(k => { h += '<tr><td>' + pl(k) + '</td>' + M.cats.map(c => cell(M.rows[k].t[c])).join('') + '<td class="num"><strong>' + eur(M.rows[k].sum) + '</strong></td></tr>'; });
-    h += '<tr class="total"><td>Totale</td>' + M.cats.map(c => '<td class="num">' + eur(M.colTot[c]) + '</td>').join('') + '<td class="num">' + eur(M.total) + '</td></tr></tbody></table>';
-  } else {
-    /* molti righi: la tabella si ruota (righe = righi, colonne = persone) per restare nella larghezza dello schermo */
-    h = '<table class="fit"><thead><tr><th>Rigo</th>' + M.keys.map(k => '<th>' + pl(k) + '</th>').join('') + '<th>Totale</th></tr></thead><tbody>';
-    M.cats.forEach(c => { h += '<tr><td title="' + esc(CATS[c]) + '"><strong>' + esc(shortCat(c)) + '</strong><br><span class="muted sm">' + (regimeOf(c) === 'ded' ? 'deduzione' : 'detrazione') + '</span></td>' + M.keys.map(k => cell(M.rows[k].t[c])).join('') + '<td class="num"><strong>' + eur(M.colTot[c]) + '</strong></td></tr>'; });
-    h += '<tr class="total"><td>Totale</td>' + M.keys.map(k => '<td class="num">' + eur(M.rows[k].sum) + '</td>').join('') + '<td class="num">' + eur(M.total) + '</td></tr></tbody></table>';
-  }
-  h += '<div class="legend">' + M.cats.map(k => '<span><b>' + esc(shortCat(k)) + '</b> ' + esc(CATS[k].replace(/^.*? - /, '')) + '</span>').join('') + '</div>';
+  /* una scheda per persona: nome e totale, codice fiscale per intero, poi un rigo per ogni voce del 730 */
+  const pcard = k => {
+    const nm = personName(k), r = M.rows[k];
+    let x = '<div class="pcard"><div class="ph"><strong>' + esc(nm || (k ? 'Persona' : 'Senza codice fiscale')) + '</strong><span class="mono">' + eur(r.sum) + '</span></div>' + (k ? '<div class="pcf mono">' + esc(k) + '</div>' : '');
+    M.cats.forEach(c => { if (r.t[c]) x += '<div class="kv"><span title="' + esc(CATS[c]) + '"><i class="dot ' + regimeOf(c) + '"></i>' + esc(catShort(c)) + '</span><span>' + eur(r.t[c]) + '</span></div>'; });
+    return x + '</div>';
+  };
+  let h = M.keys.map(pcard).join('') + '<div class="pcard ptot"><div class="ph"><strong>Totale</strong><span class="mono">' + eur(M.total) + '</span></div>' + M.cats.map(c => '<div class="kv"><span title="' + esc(CATS[c]) + '"><i class="dot ' + regimeOf(c) + '"></i>' + esc(catShort(c)) + '</span><span>' + eur(M.colTot[c]) + '</span></div>').join('') + '</div>';
   if (M.nd.length) h += '<p class="small muted" style="margin-top:8px">Non inclusi: ' + M.nd.length + ' document' + (M.nd.length === 1 ? 'o' : 'i') + ' da classificare (' + eur(M.nd.reduce((s, d) => s + val(d), 0)) + ' EUR).</p>';
   $('r-matrix').innerHTML = h;
   $('r-cats').innerHTML = catsHtml(list);
@@ -2639,7 +2661,7 @@ async function renderData() {
   } catch (e) { /* ignorato */ }
   const last = +(lsGet('730_lastbackup') || 0); s += last ? ' Ultimo backup: ' + new Date(last).toLocaleDateString('it-IT') + '.' : ' Nessun backup ancora.';
   $('d-status').textContent = s;
-  $('d-clear').disabled = !docs.some(d => d.demo);
+
 }
 
 /* ---------- Esempi ---------- */
@@ -2675,12 +2697,12 @@ async function seedDemo() {
     await persist('docs', d);
   }
 }
-async function clearDemo() {
+async function clearDemo(quiet) {
   const gone = docs.filter(d => d.demo); docs = docs.filter(d => !d.demo);
   for (const d of gone) { try { await dbDel('docs', d.id); } catch (e) { /* ignorato */ } }
   for (const p of people.filter(p => p.demo && !docs.some(d => d.cf === p.cf))) { try { await dbDel('people', p.cf); } catch (e) { /* ignorato */ } }
   people = people.filter(p => !p.demo || docs.some(d => d.cf === p.cf));
-  toast('Esempi rimossi'); renderData();
+  if (!quiet) toast('Esempi rimossi'); renderData();
 }
 
 
@@ -2807,6 +2829,7 @@ $('v-edit').addEventListener('input', ev => { if (ev.target.id === 'e-amount' ||
   }
   if (PREVIEW && !lsGet('730_seeded4')) { await seedDemo(); lsSet('730_seeded4', '1'); }
   await loadProfiles();
+  if (docs.some(d => d.demo)) await clearDemo(true); /* i dati di esempio non fanno più parte dell'app: si tolgono se presenti */
   go('docs');
 })();
 })();
