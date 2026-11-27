@@ -412,6 +412,12 @@ details.rdet[open]>summary>span:first-child::after{content:"▴"}
     <div class="card"><h3>Persona × rigo del 730</h3><div id="r-matrix"></div></div>
     <div class="card"><h3>Per rigo del quadro E</h3><div id="r-cats" style="display:grid;gap:12px"></div></div>
     <div class="card">
+      <h3>Controllo con il 730 precompilato</h3>
+      <p class="muted small">Carica gli elenchi delle spese sanitarie scaricati dal Sistema TS (file CSV, uno per persona, anche più insieme). L'app li confronta con i documenti archiviati e ti dice cosa manca, cosa è in più e cosa ha un importo diverso. Il codice fiscale viene letto dal nome del file.</p>
+      <div class="field"><label for="ts-file">File CSV delle spese sanitarie</label><input type="file" id="ts-file" accept=".csv,text/csv,text/plain" multiple></div>
+      <div id="ts-out"></div>
+    </div>
+    <div class="card">
       <h3>Esporta il report filtrato</h3>
       <div class="field"><label for="x-name">Nome contribuente (per il PDF)</label><input type="text" id="x-name" placeholder="Mario Rossi"></div>
       <label class="checks"><input type="checkbox" id="x-img" checked><span>Includi le foto dei documenti nel PDF</span></label>
@@ -1557,11 +1563,60 @@ function parseCU(items) {
     trattamento: n(391), prevCompl: n(412), prevComplNo: n(413), oneriDedotti: n(431), assistenziali: n(441)
   };
 }
+
+/* ---------- Controllo con il 730 precompilato: elenco spese sanitarie del Sistema TS (CSV) ---------- */
+function parseTsCsv(text, fileName) {
+  const num = s => { s = String(s || '').replace(/'/g, '').trim(); return s ? parseFloat(s.replace(/\./g, '').replace(',', '.')) : NaN; };
+  const clean = s => String(s || '').replace(/^'+|'+$/g, '').trim();
+  const iso = s => { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(clean(s)); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+  const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length || !/Data emissione/i.test(lines[0]) || !/Tipo spesa/i.test(lines[0])) return null;
+  const rows = []; let cur = null;
+  lines.slice(1).forEach(l => {
+    const c = l.split(';');
+    if (c[0] && iso(c[0])) {
+      cur = { date: iso(c[0]), datePay: iso(c[1]) || iso(c[0]), numero: clean(c[2]), tipoSogg: clean(c[3]), name: clean(c[4]), vat: clean(c[5]).replace(/\D/g, ''), total: num(c[9]), detr: clean(c[10]), items: [] };
+      rows.push(cur);
+    } else if (cur && c[6]) {
+      cur.items.push({ type: clean(c[6]), amount: num(c[7]) || 0, detr: clean(c[8]) });
+    }
+  });
+  rows.forEach(r => {
+    if (!(r.total >= 0)) r.total = round2(r.items.reduce((s, i) => s + i.amount, 0));
+    r.detrAmount = round2(r.items.filter(i => /^SI$/i.test(i.detr)).reduce((s, i) => s + i.amount, 0));
+    r.types = [...new Set(r.items.map(i => i.type.replace(/\s*-.*$/, '')))].join(', ');
+  });
+  const m = /[A-Z]{6}\d{2}[A-EHLMPRST]\d{2}[A-Z]\d{3}[A-Z]/i.exec(String(fileName || ''));
+  const cnt = {}; rows.forEach(r => { const y = r.datePay.slice(0, 4); cnt[y] = (cnt[y] || 0) + 1; });
+  const year = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
+  return { cf: m ? m[0].toUpperCase() : '', year, rows, fileName: fileName || '' };
+}
+/* confronto: docs = documenti dell'app della stessa persona e dello stesso anno, rigo E1 */
+function compareTs(rows, docs) {
+  const days = (a, b) => Math.abs((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 86400000);
+  const used = new Set(), pairs = [];
+  const eq = (a, b) => Math.abs(a - b) < 0.015;
+  const cand = rows.filter(r => r.detrAmount > 0);
+  const pass = (test, kind) => cand.forEach(r => {
+    if (r._m) return;
+    let best = null, bd = 1e9;
+    docs.forEach(d => { if (used.has(d.id)) return; const dd = Math.min(days(r.datePay, d.date), days(r.date, d.date)); if (test(r, d, dd) && dd < bd) { best = d; bd = dd; } });
+    if (best) { used.add(best.id); r._m = best; pairs.push({ r, d: best, kind }); }
+  });
+  /* 1) stesso importo (totale, detraibile o lordo prima del rimborso) a pochi giorni di distanza */
+  pass((r, d, dd) => dd <= 10 && (eq(d.amount, r.total) || eq(d.amount, r.detrAmount) || eq(d.deductible, r.detrAmount)), 'ok');
+  /* 2) stessa partita IVA e stessa data ma importo diverso */
+  pass((r, d, dd) => dd <= 3 && r.vat && d.supplierVat && String(d.supplierVat).replace(/\D/g, '') === r.vat, 'diff');
+  const missing = cand.filter(r => !r._m), extra = docs.filter(d => !used.has(d.id));
+  const notDed = rows.filter(r => r.detrAmount <= 0);
+  rows.forEach(r => { delete r._m; });
+  return { pairs, missing, extra, notDed };
+}
 /* ===== APP ===== */
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-27.5';
+const APP_VERSION = '2026-11-27.6';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -2555,6 +2610,50 @@ function renderReport() {
   $('r-matrix').innerHTML = h;
   $('r-cats').innerHTML = catsHtml(list);
 }
+/* ---------- Controllo con il precompilato (spese sanitarie, CSV del Sistema TS) ---------- */
+let tsFiles = [];
+function renderTs() {
+  const out = $('ts-out'); if (!out) return;
+  if (!tsFiles.length) { out.innerHTML = ''; return; }
+  const cfs = [...new Set(docs.map(d => d.cf).filter(Boolean))];
+  out.innerHTML = tsFiles.map((f, i) => {
+    if (f.err) return '<div class="pcard"><div class="ph"><strong>' + esc(f.name) + '</strong></div><p class="small" style="color:var(--accent)">' + esc(f.err) + '</p></div>';
+    const P = f.p;
+    let head = '<div class="pcard"><div class="ph"><strong>' + esc(P.cf ? personLabel(P.cf) : 'Persona non riconosciuta') + '</strong><span class="mono">' + esc(P.year) + '</span></div><div class="pcf mono">' + esc(P.cf || '') + ' <span class="muted">· ' + esc(f.name) + '</span></div>';
+    if (!P.cf) return head + '<div class="field"><label for="ts-p' + i + '">Di chi è questo elenco?</label><select id="ts-p' + i + '" data-tsf="' + i + '"><option value="">Scegli la persona</option>' + cfs.map(c => '<option value="' + esc(c) + '">' + esc(personLabel(c)) + '</option>').join('') + '</select></div></div>';
+    const mine = docs.filter(d => d.cf === P.cf && fyOf(d) === P.year && d.category === 'E1');
+    const R = compareTs(P.rows, mine);
+    const tsTot = P.rows.reduce((s, r) => s + r.detrAmount, 0), appTot = mine.reduce((s, d) => s + eff(d), 0);
+    const kv = (a, b, cls) => '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
+    const sec = (title, n, body, open, cls) => n ? '<details class="rdet"' + (open ? ' open' : '') + '><summary class="kv' + (cls ? ' ' + cls : '') + '"><span>' + title + ' <em class="muted small">(' + n + ')</em></span><span></span></summary><div class="dl">' + body + '</div></details>' : '';
+    const tsRow = r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.datePay)) + '</span><span class="ds">' + esc(r.name.replace(/\s{2,}.*/, '')) + ' <em>· ' + esc(r.types) + '</em></span><span class="dv">' + eur(r.detrAmount) + '</span></div>';
+    const appRow = d => '<button type="button" class="dli" data-act="edit" data-id="' + esc(d.id) + '"><span class="dd">' + esc(isoToIt(d.date)) + '</span><span class="ds">' + esc(d.supplier || DOC_SHORT[d.type] || 'Documento') + (d.summary ? ' <em>· ' + esc(d.summary) + '</em>' : '') + '</span><span class="dv">' + eur(d.amount) + '</span></button>';
+    const diffRow = p => '<button type="button" class="dli" data-act="edit" data-id="' + esc(p.d.id) + '"><span class="dd">' + esc(isoToIt(p.d.date)) + '</span><span class="ds">' + esc(p.r.name.replace(/\s{2,}.*/, '')) + ' <em>· precompilato ' + eur(p.r.detrAmount) + ' (totale ' + eur(p.r.total) + ')</em></span><span class="dv">app ' + eur(p.d.amount) + '</span></button>';
+    const ok = R.pairs.filter(p => p.kind === 'ok'), df = R.pairs.filter(p => p.kind === 'diff');
+    head += kv('Spese detraibili nel precompilato', eur(tsTot)) + kv('Importo ammesso nell\'app (rigo E1)', eur(appTot)) + kv('Differenza', eur(round2(appTot - tsTot)), Math.abs(appTot - tsTot) > 0.5 ? 'warn' : '');
+    head += kv(R.pairs.length + ' di ' + (P.rows.length - R.notDed.length) + ' spese del precompilato ritrovate', '', 'sum');
+    return head +
+      sec('Nel precompilato, mancano nell\'app', R.missing.length, R.missing.map(tsRow).join(''), true, 'warn') +
+      sec('Importo diverso', df.length, df.map(diffRow).join(''), true, 'warn') +
+      sec('Nell\'app ma non nel precompilato', R.extra.length, R.extra.map(appRow).join(''), true) +
+      sec('Corrispondono', ok.length, ok.map(p => appRow(p.d)).join(''), false) +
+      sec('Nel precompilato ma non detraibili', R.notDed.length, R.notDed.map(r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.datePay)) + '</span><span class="ds">' + esc(r.name.replace(/\s{2,}.*/, '')) + '</span><span class="dv">' + eur(r.total) + '</span></div>').join(''), false) +
+      (!R.missing.length && !df.length && !R.extra.length ? '<p class="small" style="margin-top:8px">Tutto corrisponde: nessuna spesa mancante e nessuna in più.</p>' : '') + '</div>';
+  }).join('');
+}
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'ts-file' && t.files && t.files.length) {
+    const fs = [...t.files]; t.value = '';
+    tsFiles = [];
+    for (const f of fs) {
+      try { const p = parseTsCsv(await f.text(), f.name); tsFiles.push(p ? { name: f.name, p } : { name: f.name, err: 'Questo file non sembra un elenco di spese sanitarie del Sistema TS (mancano le colonne «Data emissione» e «Tipo spesa»).' }); }
+      catch (er) { tsFiles.push({ name: f.name, err: 'Non riesco a leggere questo file.' }); }
+    }
+    renderTs();
+  } else if (t.dataset && t.dataset.tsf != null && t.dataset.tsf !== '') { const f = tsFiles[+t.dataset.tsf]; if (f && f.p) { f.p.cf = t.value; renderTs(); } }
+});
+
 function sortedForExport(list) {
   return [...list].sort((a, b) => (a.cf || '~').localeCompare(b.cf || '~') || Object.keys(CATS).indexOf(a.category) - Object.keys(CATS).indexOf(b.category) || fyOf(a).localeCompare(fyOf(b)) || (a.date || '').localeCompare(b.date || '') || String(a.created || '').localeCompare(String(b.created || '')));
 }
