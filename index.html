@@ -267,6 +267,23 @@ th.gh{font-size:.62rem;letter-spacing:.02em;padding:6px 2px}
 .pcard .ph strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pcard{grid-template-columns:minmax(0,1fr)}.pcard>*{min-width:0}
 .kv{min-width:0}
+/* titoli delle sezioni del calcolo: colore dell'app, ben leggibile ma non invadente */
+.qh{color:var(--primary);font-weight:700;opacity:1;letter-spacing:.07em;border-top:1px solid color-mix(in srgb,var(--primary) 35%,var(--line))}
+/* elenco di scelta */
+.selwrap{display:block;position:relative;min-width:0}
+.selwrap>select{pointer-events:none;width:100%}
+.selbtn{position:absolute;inset:0;width:100%;background:transparent;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.selbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+#pk-ov{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+#pk-ov[hidden]{display:none!important}
+#pk-sheet{width:100%;max-width:640px;max-height:80vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:14px 12px calc(12px + env(safe-area-inset-bottom,0px));gap:8px}
+#pk-title{font-family:var(--f-head);font-weight:700;font-size:1.05rem;padding:2px 6px 6px;border-bottom:1px solid var(--line)}
+#pk-list{overflow-y:auto;display:grid;gap:2px;-webkit-overflow-scrolling:touch;min-height:0}
+.pk-gh{font-size:.74rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--primary);padding:12px 8px 4px;position:sticky;top:0;background:var(--surface)}
+.pk-it{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;min-height:46px;padding:9px 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);font-family:var(--f-body);font-size:.95rem;line-height:1.3;cursor:pointer}
+.pk-it:active{background:var(--raise)}
+.pk-it.on{background:var(--tint);color:var(--primary);font-weight:600}
+.pk-it.on::after{content:"✓";font-weight:700;flex:none}
 </style>
 <header class="top"><div class="wrap"><h1>730 Scan</h1><span class="sub">Spese detraibili e deducibili</span><span class="sub" id="ver"></span></div>
 <nav class="tabs" aria-label="Sezioni">
@@ -480,7 +497,7 @@ const CAT_VERSION = 2;
 const GROUPS = [['det', 'Spese detraibili'], ['ded', 'Oneri deducibili'], ['none', 'Da classificare']];
 const REGIME_LABEL = { det: 'Detraibile', ded: 'Deducibile', none: 'Da classificare' };
 const G19 = 'Detrazione 19% (Sezione I)', GDED = 'Deduzione dal reddito (Sezione II)', GEDI = 'Detrazioni edilizie (Sezione III-A)';
-const CAT_META = {
+const CAT_META_RAW = {
   'E1':    { label: 'E1 - Spese sanitarie', regime: 'det', group: G19, hint: 'Franchigia di 129,11 EUR. Pagamento tracciabile, tranne farmaci, dispositivi medici e prestazioni di strutture pubbliche o convenzionate.' },
   'E7':    { label: 'E7 - Interessi mutuo abitazione principale', regime: 'det', group: G19, hint: 'Il codice da indicare (7, 48 o 57) dipende dall\'anno di stipula del mutuo.' },
   'E8-12': { label: 'E8-E10 cod. 12 - Istruzione non universitaria', regime: 'det', group: G19, hint: 'Fino a 1.000 EUR annui per alunno (dal 2025). Un rigo per ogni alunno.' },
@@ -526,8 +543,11 @@ const CAT_META = {
   'E41':   { label: 'E41-E43 - Ristrutturazioni e bonus casa', regime: 'det', group: GEDI, hint: 'Servono anche i dati catastali nella sezione III-B.' },
   'ND':    { label: 'Da classificare', regime: 'none', group: 'Da classificare', hint: 'Non viene sommata ai totali finché non scegli un rigo.' }
 };
+/* ordine naturale dei righi del quadro E: per numero di rigo e poi per codice (E1, E7, E8 c.12, E8 c.13 ... E21, E22 ... E41, E57), «Da classificare» per ultimo */
+const catOrderKey = k => { const m = String(k).match(/^E(\d+)(?:-(\d+))?$/); return m ? [+m[1], +(m[2] || 0)] : [999, 0]; };
+const CAT_META = Object.fromEntries(Object.entries(CAT_META_RAW).sort((a, b) => { const x = catOrderKey(a[0]), y = catOrderKey(b[0]); return x[0] - y[0] || x[1] - y[1]; }));
 const CATS = Object.fromEntries(Object.entries(CAT_META).map(([k, m]) => [k, m.label]));
-const shortCat = k => k.replace(/^E8-(\d+)$/, 'E8 c.$1').replace(/^E26-(\d+)$/, 'E26 c.$1');
+const shortCat = k => k.replace(/^E8-(\d+)$/, 'E8 c.$1').replace(/^E26-(\d+)$/, 'E26 c.$1').replace(/^E41$/, 'E41-E43');
 const regimeOf = k => (CAT_META[k] || CAT_META.ND).regime;
 /* Categorie usate dalle versioni precedenti dell'app (e dal codice originale) verso i righi attuali */
 const LEGACY_CAT = { E1: 'E1', E2: 'E1', E3: 'E1', E4: 'E1', E5: 'E1', E6: 'E8-15', E7: 'E8-12', E8: 'E7', E9: 'E8-36', E10: 'E41', E11: 'ND',
@@ -1529,7 +1549,7 @@ function parseCU(items) {
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-27';
+const APP_VERSION = '2026-11-27.4';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -2161,7 +2181,7 @@ function parseRate() {
     if (nums.length < 2 || !(nums[0] > 0) || !(nums[1] > 0 && nums[1] <= 110)) return;
     let n = null; if (year != null) { n = Y - year + 1; if (n < 1 || n > 10) return; }
     const arr = /arred|mobil/i.test(ln);
-    out.push({ cat: arr ? 'RARR' : 'RED' + i, label: (arr ? 'Rata arredo ' : 'Rata recupero edilizio ') + nums[1] + '%' + (n ? ' (' + n + '/10)' : ''), spesa: nums[0], pct: nums[1] / 100 });
+    out.push({ cat: arr ? 'RARR' : 'RED' + i, label: (arr ? 'E57 · Rata arredo ' : 'E41-E43 · Rata recupero edilizio ') + nums[1] + '%' + (n ? ' (' + n + '/10)' : ''), spesa: nums[0], pct: nums[1] / 100 });
   });
   return out;
 }
@@ -2790,6 +2810,40 @@ document.addEventListener('change', e => { if (e.target.id === 'e-refund-all') s
   if (e.target.id === 'e-date-pick' && e.target.value) { $('e-date').value = isoToIt(e.target.value); dateHint(); if (editing) { editing.dateDone = true; refreshChips(); } } });
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el, e); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.row[data-act]')) { e.preventDefault(); e.target.click(); } });
+/* Elenco di scelta proprio dell'app (al posto della finestra di sistema): stesso carattere, colori e ordine in tutta l'app */
+(function () {
+  const ov = document.createElement('div'); ov.id = 'pk-ov'; ov.hidden = true;
+  ov.innerHTML = '<div id="pk-sheet" role="dialog" aria-modal="true"><div id="pk-title"></div><div id="pk-list" role="listbox"></div><button type="button" class="btn ghost" id="pk-close">Chiudi</button></div>';
+  document.body.appendChild(ov);
+  const list = ov.querySelector('#pk-list'), title = ov.querySelector('#pk-title');
+  let cur = null;
+  const close = () => { ov.hidden = true; cur = null; };
+  const labelOf = s => { const l = s.id && document.querySelector('label[for="' + s.id + '"]'); if (l) return l.textContent.replace(/↻/g, '').trim(); const f = s.closest('.field'); const fl = f && f.querySelector('label'); return fl ? fl.textContent.replace(/↻/g, '').trim() : ''; };
+  function open(sel) {
+    if (sel.disabled) return;
+    cur = sel; title.textContent = labelOf(sel); list.innerHTML = '';
+    let selBtn = null;
+    const add = o => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pk-it' + (o.value === sel.value ? ' on' : ''); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', o.value === sel.value ? 'true' : 'false'); b.textContent = o.textContent; b.dataset.v = o.value; if (o.disabled) b.disabled = true; list.appendChild(b); if (o.value === sel.value) selBtn = b; };
+    [...sel.children].forEach(ch => { if (ch.tagName === 'OPTGROUP') { const h = document.createElement('div'); h.className = 'pk-gh'; h.textContent = ch.label; list.appendChild(h); [...ch.children].forEach(add); } else add(ch); });
+    ov.hidden = false;
+    if (selBtn) selBtn.scrollIntoView({ block: 'center' });
+  }
+  list.addEventListener('click', e => {
+    const b = e.target.closest('.pk-it'); if (!b || !cur) return;
+    const s = cur; close();
+    if (s.value !== b.dataset.v) { s.value = b.dataset.v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  ov.querySelector('#pk-close').addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ov.hidden) close(); });
+  const wrap = s => {
+    if (s.dataset.wrapped) return; s.dataset.wrapped = '1';
+    const w = document.createElement('span'); w.className = 'selwrap'; s.parentNode.insertBefore(w, s); w.appendChild(s);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'selbtn'; b.setAttribute('aria-label', 'Scegli: ' + labelOf(s)); b.addEventListener('click', () => open(s)); w.appendChild(b);
+  };
+  const scan = () => document.querySelectorAll('select:not([data-wrapped])').forEach(wrap);
+  scan(); new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+})();
 /* Fotocamera integrata: non dipende dal comando di sistema (alcuni browser Android, come Opera, non lo aprono nelle app installate) */
 let camStream = null;
 function closeCamera() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } $('cam-ov').hidden = true; $('cam-video').srcObject = null; }
