@@ -1605,17 +1605,26 @@ function compareTs(rows, docs) {
   const days = (a, b) => Math.abs((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 86400000);
   const used = new Set(), pairs = [];
   const eq = (a, b) => Math.abs(a - b) < 0.015;
+  const STOP = new Set(['SRL', 'SPA', 'SNC', 'SAS', 'DOTT', 'DOTTSSA', 'DR', 'DRSSA', 'VIA', 'CORSO', 'STUDIO', 'CENTRO', 'MEDICO', 'FARMACIA', 'DELLA', 'DELLE', 'DEGLI', 'DEI', 'DEL', 'DI', 'E', 'LA', 'IL']);
+  const toks = s => String(s || '').toUpperCase().replace(/[^A-Z0-9À-Ù ]/g, ' ').split(/\s+/).filter(t => t.length >= 4 && !STOP.has(t) && !/^\d+$/.test(t));
+  const sameSupplier = (r, d) => {
+    if (r.vat && d.supplierVat && String(d.supplierVat).replace(/\D/g, '') === r.vat) return true;
+    const a = new Set(toks(tsShortName(r.name))), b = toks(d.supplier); return b.some(t => a.has(t));
+  };
   const cand = rows.filter(r => r.detrAmount > 0);
+  const gross = d => Math.max(d.amount, d.deductible || 0);
   const pass = (test, kind) => cand.forEach(r => {
     if (r._m) return;
-    let best = null, bd = 1e9;
-    docs.forEach(d => { if (used.has(d.id)) return; const dd = Math.min(days(r.datePay, d.date), days(r.date, d.date)); if (test(r, d, dd) && dd < bd) { best = d; bd = dd; } });
-    if (best) { used.add(best.id); r._m = best; pairs.push({ r, d: best, kind }); }
+    let best = null, bs = 1e9;
+    docs.forEach(d => { if (used.has(d.id)) return; const dd = Math.min(days(r.datePay, d.date), days(r.date, d.date)); if (!test(r, d, dd)) return;
+      const sc = Math.min(Math.abs(d.amount - r.total), Math.abs(d.amount - r.detrAmount), Math.abs((d.deductible || 0) - r.detrAmount)) * 100 + dd; if (sc < bs) { best = d; bs = sc; } });
+    if (best) { used.add(best.id); r._m = best; pairs.push({ r, d: best, kind: kind === 'sup' ? ((best.refund || 0) > 0.005 || (best.deductible || 0) < best.amount - 0.015 ? 'ins' : 'diff') : kind }); }
   });
-  /* 1) stesso importo (totale, detraibile o lordo prima del rimborso) a pochi giorni di distanza */
-  pass((r, d, dd) => dd <= 10 && (eq(d.amount, r.total) || eq(d.amount, r.detrAmount) || eq(d.deductible, r.detrAmount)), 'ok');
-  /* 2) stessa partita IVA e stessa data ma importo diverso */
-  pass((r, d, dd) => dd <= 3 && r.vat && d.supplierVat && String(d.supplierVat).replace(/\D/g, '') === r.vat, 'diff');
+  /* 1) stesso importo (totale, detraibile, lordo prima del rimborso) a pochi giorni di distanza */
+  pass((r, d, dd) => dd <= 10 && (eq(d.amount, r.total) || eq(d.amount, r.detrAmount) || eq(d.deductible, r.detrAmount) || eq(d.deductible, r.total) || eq(gross(d), r.detrAmount)), 'ok');
+  /* 2) stesso fornitore (partita IVA o nome) e stessa data (±3 giorni) con importo diverso: se nell'app c'è un rimborso o una parte non detraibile
+        (assicurazione, mutua) non è un errore */
+  pass((r, d, dd) => dd <= 3 && sameSupplier(r, d), 'sup');
   const missing = cand.filter(r => !r._m), extra = docs.filter(d => !used.has(d.id));
   const notDed = rows.filter(r => r.detrAmount <= 0);
   rows.forEach(r => { delete r._m; });
@@ -1658,7 +1667,7 @@ const tsShortName = s => String(s || '').replace(/\s{2,}.*$/, '').replace(/\s+(V
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-29.2';
+const APP_VERSION = '2026-11-29.3';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -2667,27 +2676,30 @@ function renderTs() {
   const out = $('ts-out'); if (!out) return;
   if (!tsFiles.length) { out.innerHTML = ''; return; }
   const cfs = [...new Set(docs.map(d => d.cf).filter(Boolean))];
-  out.innerHTML = tsFiles.map((f, i) => {
+  out.innerHTML = '<div class="rtool"><button type="button" class="btn ghost" data-act="ts-clear">Cancella i risultati</button><span class="small muted"> Non viene salvato nulla: puoi rifare il controllo quando vuoi.</span></div>' + tsFiles.map((f, i) => {
     if (f.err) return '<div class="pcard"><div class="ph"><strong>' + esc(f.name) + '</strong></div><p class="small" style="color:var(--accent)">' + esc(f.err) + '</p></div>';
     const P = f.p;
     let head = '<div class="pcard"><div class="ph"><strong>' + esc(P.cf ? personLabel(P.cf) : 'Persona non riconosciuta') + '</strong><span class="mono">' + esc(P.year) + '</span></div><div class="pcf mono">' + esc(P.cf || '') + ' <span class="muted">· ' + esc(f.name) + '</span></div>';
     if (!P.cf) return head + '<div class="field"><label for="ts-p' + i + '">Di chi è questo elenco?</label><select id="ts-p' + i + '" data-tsf="' + i + '"><option value="">Scegli la persona</option>' + cfs.map(c => '<option value="' + esc(c) + '">' + esc(personLabel(c)) + '</option>').join('') + '</select></div></div>';
     const mine = docs.filter(d => d.cf === P.cf && fyOf(d) === P.year && d.category === 'E1');
-    const R = compareTs(P.rows, mine);
-    const tsTot = P.rows.reduce((s, r) => s + r.detrAmount, 0), appTot = mine.reduce((s, d) => s + eff(d), 0);
+    const inY = P.rows.filter(r => r.date.slice(0, 4) === P.year), otherY = P.rows.filter(r => r.date.slice(0, 4) !== P.year);
+    const R = compareTs(inY, mine);
+    const tsTot = inY.reduce((s, r) => s + r.detrAmount, 0), appGross = mine.reduce((s, d) => s + d.deductible, 0), appRef = mine.reduce((s, d) => s + (d.refund || 0), 0), appTot = mine.reduce((s, d) => s + eff(d), 0);
     const kv = (a, b, cls) => '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
     const sec = (title, n, body, open, cls) => n ? '<details class="rdet"' + (open ? ' open' : '') + '><summary class="kv' + (cls ? ' ' + cls : '') + '"><span>' + title + ' <em class="muted small">(' + n + ')</em></span><span></span></summary><div class="dl">' + body + '</div></details>' : '';
     const tsRow = r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.datePay)) + '</span><span class="ds">' + esc(tsShortName(r.name)) + ' <em>· ' + esc(r.types) + '</em></span><span class="dv">' + eur(r.detrAmount) + '</span></div>';
     const appRow = d => '<button type="button" class="dli" data-act="edit" data-id="' + esc(d.id) + '"><span class="dd">' + esc(isoToIt(d.date)) + '</span><span class="ds">' + esc(d.supplier || DOC_SHORT[d.type] || 'Documento') + (d.summary ? ' <em>· ' + esc(d.summary) + '</em>' : '') + '</span><span class="dv">' + eur(d.amount) + '</span></button>';
-    const diffRow = p => '<button type="button" class="dli" data-act="edit" data-id="' + esc(p.d.id) + '"><span class="dd">' + esc(isoToIt(p.d.date)) + '</span><span class="ds">' + esc(p.tsShortName(r.name)) + ' <em>· precompilato ' + eur(p.r.detrAmount) + ' (totale ' + eur(p.r.total) + ')</em></span><span class="dv">app ' + eur(p.d.amount) + '</span></button>';
-    const ok = R.pairs.filter(p => p.kind === 'ok'), df = R.pairs.filter(p => p.kind === 'diff');
-    head += kv('Spese detraibili nel precompilato', eur(tsTot)) + kv('Importo ammesso nell\'app (rigo E1)', eur(appTot)) + kv('Differenza', eur(round2(appTot - tsTot)), Math.abs(appTot - tsTot) > 0.5 ? 'warn' : '');
-    head += kv(R.pairs.length + ' di ' + (P.rows.length - R.notDed.length) + ' spese del precompilato ritrovate', '', 'sum');
+    const diffRow = p => '<button type="button" class="dli" data-act="edit" data-id="' + esc(p.d.id) + '"><span class="dd">' + esc(isoToIt(p.d.date)) + '</span><span class="ds">' + esc(p.tsShortName(r.name)) + ' <em>· nel precompilato ' + eur(p.r.detrAmount) + '</em></span><span class="dv">app ' + eur(p.d.amount) + '</span></button>';
+    const ok = R.pairs.filter(p => p.kind === 'ok' || p.kind === 'ins'), df = R.pairs.filter(p => p.kind === 'diff');
+    head += kv('Spese detraibili nel precompilato', eur(tsTot)) + kv('Nell\'app, prima dei rimborsi (rigo E1)', eur(appGross)) + kv('Differenza', eur(round2(appGross - tsTot)), Math.abs(appGross - tsTot) > 0.5 ? 'warn' : '');
+    if (appRef > 0) head += kv('Rimborsi già sottratti nell\'app (assicurazione, mutua)', eur(appRef)) + kv('Importo ammesso nell\'app', eur(appTot));
+    head += kv(R.pairs.length + ' di ' + (inY.length - R.notDed.length) + ' spese del precompilato ritrovate', '', 'sum');
     return head +
       sec('Nel precompilato, mancano nell\'app', R.missing.length, R.missing.map(tsRow).join(''), true, 'warn') +
       sec('Importo diverso', df.length, df.map(diffRow).join(''), true, 'warn') +
       sec('Nell\'app ma non nel precompilato', R.extra.length, R.extra.map(appRow).join(''), true) +
       sec('Corrispondono', ok.length, ok.map(p => appRow(p.d)).join(''), false) +
+      sec('Emessi in un altro anno (non controllati)', otherY.length, otherY.map(r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.date)) + '</span><span class="ds">' + esc(tsShortName(r.name)) + ' <em>· pagato il ' + esc(isoToIt(r.datePay)) + '</em></span><span class="dv">' + eur(r.detrAmount) + '</span></div>').join(''), false) +
       sec('Nel precompilato ma non detraibili', R.notDed.length, R.notDed.map(r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.datePay)) + '</span><span class="ds">' + esc(tsShortName(r.name)) + '</span><span class="dv">' + eur(r.total) + '</span></div>').join(''), false) +
       (!R.missing.length && !df.length && !R.extra.length ? '<p class="small" style="margin-top:8px">Tutto corrisponde: nessuna spesa mancante e nessuna in più.</p>' : '') + '</div>';
   }).join('');
@@ -2946,6 +2958,7 @@ const ACTIONS = {
   'pick-gallery': () => $('inp-gallery').click(),
   manual: () => openEditor({}),
   'toggle-det': el => { const ds = [...document.querySelectorAll('#r-matrix details.rdet')], open = ds.some(d => !d.open); ds.forEach(d => d.open = open); el.textContent = open ? 'Chiudi tutti i documenti' : 'Mostra tutti i documenti'; },
+  'ts-clear': () => { tsFiles = []; renderTs(); },
   edit: el => { const d = docs.find(x => String(x.id) === el.dataset.id); if (d) openEditor({ doc: d }); },
   reparse: () => {
     const p = applySupplierDir(parseDocument(editing.ocr, people.map(x => x.cf), undefined, $('e-type').value, editing.posText), supplierDirectory(docs.filter(x => x.id !== editing.id)), editing.ocr);
