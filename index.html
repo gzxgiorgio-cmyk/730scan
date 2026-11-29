@@ -304,6 +304,14 @@ details.rdet[open]>summary>span:first-child::after{content:"▴"}
 .sp-s{color:var(--muted);font-size:1rem;line-height:1.4;animation:fade-up .6s .3s ease both}
 @keyframes spin-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
 @keyframes fade-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* ricerca documenti */
+.searchbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 12px;margin:0 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.searchbar svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.searchbar input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:1rem;padding:6px 0;outline:0}
+.searchbar:focus-within{border-color:var(--primary)}
+.searchbar .sx{flex:none;border:0;background:var(--raise);color:var(--ink);width:28px;height:28px;border-radius:50%;font-size:1.1rem;line-height:1;cursor:pointer}
+#d-found{padding:0 4px 4px}
+mark.hl{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 </style>
 <div id="splash" role="presentation"><img src="icon-192.png" alt="" width="128" height="128" onerror="this.style.display='none'"><div class="sp-t">730 Scan</div><div class="sp-s">Gestione scontrini e spese<br>per modello 730</div></div>
 <header class="top"><div class="wrap"><h1>730 Scan</h1><span class="sub">Spese detraibili e deducibili</span><span class="sub" id="ver"></span></div>
@@ -326,6 +334,8 @@ details.rdet[open]>summary>span:first-child::after{content:"▴"}
   <section id="v-docs" class="view">
     <div class="slip" id="slip"></div>
     <div id="backup-note" class="note" hidden></div>
+    <div class="searchbar" id="d-searchbar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="d-search" placeholder="Cerca: fornitore, importo, data, persona, rigo…" autocomplete="off" enterkeyhint="search" aria-label="Cerca tra i documenti"><button type="button" id="d-search-x" class="sx" aria-label="Cancella la ricerca" hidden>×</button></div>
+    <div id="d-found" class="small muted" hidden></div>
     <div id="docs-list" style="display:grid;gap:10px"></div>
   </section>
 
@@ -1667,7 +1677,7 @@ const tsShortName = s => String(s || '').replace(/\s{2,}.*$/, '').replace(/\s+(V
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-29.3';
+const APP_VERSION = '2026-11-29.4';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -1978,6 +1988,8 @@ function applyYearTint() {
   set('v-report', $('f-year') && $('f-year').value);
   set('v-calc', famYear());
 }
+document.addEventListener('input', e => { if (e.target.id === 'd-search') renderDocs(); });
+document.addEventListener('click', e => { if (e.target.id === 'd-search-x') { $('d-search').value = ''; renderDocs(); $('d-search').focus(); } });
 function renderDocs() {
   const yrs = [...new Set(docs.map(fyOf))].sort().reverse();
   $('slip').innerHTML = yrs.map(y => '<div class="yslip" style="background:' + yearTint(y, 0.14) + '"><h4 class="qh" style="margin-top:0;border:0">Anno di competenza ' + esc(y || '—') + '</h4>' + slipHtml(docs.filter(d => fyOf(d) === y), eff, '') + '</div>').join('<div class="cut"></div>');
@@ -1987,10 +1999,19 @@ function renderDocs() {
   else bn.hidden = true;
   const list = $('docs-list');
   if (!docs.length) { list.innerHTML = '<div class="empty"><strong>Nessun documento</strong><span>Scatta la foto di uno scontrino dalla sezione Scansiona.</span></div>'; return; }
-  const sorted = [...docs].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  /* ricerca rapida: tutte le parole devono comparire in fornitore, descrizione, nota, persona, rigo, data, anno o importo */
+  const q = (($('d-search') && $('d-search').value) || '').trim().toLowerCase();
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const hay = d => norm([d.supplier, d.summary, d.note, d.supplierVat, DOC_TYPES[d.type], DOC_SHORT[d.type], personLabel(d.cf), d.category, CATS[d.category] || '', fmtDate(d.date), d.date, fyOf(d), String(d.amount).replace('.', ','), String(d.amount), eur(d.amount), eur(eff(d))].join(' | '));
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const shown = words.length ? docs.filter(d => { const h = hay(d); return words.every(w => h.includes(w)); }) : docs;
+  $('d-searchbar').hidden = docs.length < 8 && !q;
+  $('d-search-x').hidden = !q;
+  const fd = $('d-found'); fd.hidden = !words.length; if (words.length) fd.textContent = shown.length ? shown.length + (shown.length === 1 ? ' documento trovato' : ' documenti trovati') + ' su ' + docs.length + ' · totale importi ' + eur(shown.reduce((s, d) => s + d.amount, 0)) : 'Nessun documento trovato.';
+  const sorted = [...shown].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   let lastY = null;
   list.innerHTML = sorted.sort((a, b) => (fyOf(b) || '').localeCompare(fyOf(a) || '') || (b.date || '').localeCompare(a.date || '')).map(d => {
-    const yh = fyOf(d) !== lastY ? (lastY = fyOf(d), '<h4 class="qh yhead" style="background:' + yearTint(lastY, 0.28) + '">Anno ' + esc(lastY || '—') + ' <span class="muted sm">· ' + (n => n + (n === 1 ? ' documento' : ' documenti'))(docs.filter(x => fyOf(x) === lastY).length) + '</span></h4>') : '';
+    const yh = fyOf(d) !== lastY ? (lastY = fyOf(d), '<h4 class="qh yhead" style="background:' + yearTint(lastY, 0.28) + '">Anno ' + esc(lastY || '—') + ' <span class="muted sm">· ' + (n => n + (n === 1 ? ' documento' : ' documenti'))(shown.filter(x => fyOf(x) === lastY).length) + '</span></h4>') : '';
     const img = d.image ? '<img class="thumb" src="' + d.image + '" alt="">' : '<div class="thumb empty">no foto</div>';
     return yh + '<div class="row" style="background:' + yearTint(fyOf(d), 0.12) + '" role="button" tabindex="0" data-act="edit" data-id="' + esc(d.id) + '">' + img +
       '<div style="min-width:0"><div class="t">' + esc(d.supplier || d.note || DOC_TYPES[d.type]) + '</div><div class="m">' + fmtDate(d.date) + (d.fiscalYear ? ' · competenza ' + d.fiscalYear : '') + ' · ' + esc(DOC_SHORT[d.type] || DOC_TYPES[d.type]) + '</div>' +
