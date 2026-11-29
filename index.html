@@ -305,24 +305,32 @@ details.rdet[open]>summary>span:first-child::after{content:"▴"}
 @keyframes spin-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
 @keyframes fade-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 /* ricerca documenti */
-.searchbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 12px;margin:0 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.searchbar{display:flex;align-items:center;gap:8px;padding:8px 12px;margin:0 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .searchbar svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
 .searchbar input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:1rem;padding:6px 0;outline:0}
 .searchbar:focus-within{border-color:var(--primary)}
 .searchbar .sx{flex:none;border:0;background:var(--raise);color:var(--ink);width:28px;height:28px;border-radius:50%;font-size:1.1rem;line-height:1;cursor:pointer}
 #d-found{padding:0 4px 4px}
 mark.hl{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+/* barra delle sezioni: sempre visibile in basso, 6 voci su una sola riga */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.18)}
+.tabs .wrap{grid-template-columns:repeat(6,minmax(0,1fr))!important;padding-bottom:env(safe-area-inset-bottom,0px)}
+.tab{border-bottom:0!important;border-top:3px solid transparent;font-size:.68rem!important;padding:7px 0 6px!important;gap:3px!important;white-space:nowrap}
+.tab[aria-current=page]{border-top-color:var(--primary)!important}
+body{padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+body.kb .tabs{display:none}
+#cam-ov{z-index:60}
 </style>
 <div id="splash" role="presentation"><img src="icon-192.png" alt="" width="128" height="128" onerror="this.style.display='none'"><div class="sp-t">730 Scan</div><div class="sp-s">Gestione scontrini e spese<br>per modello 730</div></div>
 <header class="top"><div class="wrap"><h1>730 Scan</h1><span class="sub">Spese detraibili e deducibili</span><span class="sub" id="ver"></span></div>
 <nav class="tabs" aria-label="Sezioni">
   <div class="wrap">
-    <button class="tab" data-act="go" data-view="docs" aria-current="page"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg>Documenti</button>
-    <button class="tab tab-scan" data-act="go" data-view="scan"><svg viewBox="0 0 24 24"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3M3 12h18"/></svg>Scansiona</button>
-    <button class="tab" data-act="go" data-view="report"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Report</button>
-    <button class="tab" data-act="go" data-view="calc"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/></svg>Calcolo</button>
-    <button class="tab" data-act="go" data-view="people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.4 2.7-5.5 6-5.5s6 2.1 6 5.5M16 5.2a3 3 0 010 5.6M18 14.8c1.8.7 3 2.3 3 5.2"/></svg>Persone</button>
-    <button class="tab" data-act="go" data-view="data"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>Backup</button>
+    <button class="tab" data-act="go" data-view="docs" aria-current="page"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Documenti</button>
+    <button class="tab tab-scan" data-act="go" data-view="scan"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>Scansiona</button>
+    <button class="tab" data-act="go" data-view="report"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg>Report</button>
+    <button class="tab" data-act="go" data-view="calc"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M14.5 9.5a3 3 0 100 5M8.5 11.5h5M8.5 13.5h4.5"/></svg>Calcolo</button>
+    <button class="tab" data-act="go" data-view="people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.4 2.7-5.5 6-5.5s6 2.1 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.5c2.2.4 4 2 4 5"/></svg>Persone</button>
+    <button class="tab" data-act="go" data-view="data"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117 9.5 3.8 3.8 0 0117 18z"/><path d="M12 16v-5M9.5 13l2.5-2.5 2.5 2.5"/></svg>Backup</button>
   </div>
 </nav>
 </header>
@@ -334,7 +342,7 @@ mark.hl{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inheri
   <section id="v-docs" class="view">
     <div class="slip" id="slip"></div>
     <div id="backup-note" class="note" hidden></div>
-    <div class="searchbar" id="d-searchbar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="d-search" placeholder="Cerca: fornitore, importo, data, persona, rigo…" autocomplete="off" enterkeyhint="search" aria-label="Cerca tra i documenti"><button type="button" id="d-search-x" class="sx" aria-label="Cancella la ricerca" hidden>×</button></div>
+    <div class="searchbar" id="d-searchbar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="d-search" placeholder="Cerca nei documenti…" autocomplete="off" enterkeyhint="search" aria-label="Cerca tra i documenti"><button type="button" id="d-search-x" class="sx" aria-label="Cancella la ricerca" hidden>×</button></div>
     <div id="d-found" class="small muted" hidden></div>
     <div id="docs-list" style="display:grid;gap:10px"></div>
   </section>
@@ -1677,7 +1685,7 @@ const tsShortName = s => String(s || '').replace(/\s{2,}.*$/, '').replace(/\s+(V
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-29.5';
+const APP_VERSION = '2026-11-29.6';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -3023,6 +3031,13 @@ document.addEventListener('change', e => { if (e.target.id === 'e-refund-all') s
   if (e.target.id === 'e-date-pick' && e.target.value) { $('e-date').value = isoToIt(e.target.value); dateHint(); if (editing) { editing.dateDone = true; refreshChips(); } } });
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el, e); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.row[data-act]')) { e.preventDefault(); e.target.click(); } });
+/* con la tastiera aperta la barra delle sezioni si nasconde per non coprire i campi */
+(function () {
+  const vv = window.visualViewport; if (!vv) return;
+  let base = vv.height;
+  const upd = () => { if (vv.height > base) base = vv.height; document.body.classList.toggle('kb', vv.height < base - 140); };
+  vv.addEventListener('resize', upd); window.addEventListener('orientationchange', () => { base = 0; setTimeout(() => { base = vv.height; upd(); }, 400); });
+})();
 /* Elenco di scelta proprio dell'app (al posto della finestra di sistema): stesso carattere, colori e ordine in tutta l'app */
 (function () {
   const ov = document.createElement('div'); ov.id = 'pk-ov'; ov.hidden = true;
