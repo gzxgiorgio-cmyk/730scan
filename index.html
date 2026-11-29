@@ -1677,7 +1677,7 @@ const tsShortName = s => String(s || '').replace(/\s{2,}.*$/, '').replace(/\s+(V
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-29.4';
+const APP_VERSION = '2026-11-29.5';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -2705,6 +2705,9 @@ function renderTs() {
     const mine = docs.filter(d => d.cf === P.cf && fyOf(d) === P.year && d.category === 'E1');
     const inY = P.rows.filter(r => r.date.slice(0, 4) === P.year), otherY = P.rows.filter(r => r.date.slice(0, 4) !== P.year);
     const R = compareTs(inY, mine);
+    /* ogni elenco in ordine di data, dal più vecchio al più recente */
+    const byD = f => (a, b) => (f(a) || '').localeCompare(f(b) || '');
+    R.missing.sort(byD(r => r.datePay)); R.extra.sort(byD(d => d.date)); R.notDed.sort(byD(r => r.datePay)); R.pairs.sort(byD(p => p.d.date)); otherY.sort(byD(r => r.date));
     const tsTot = inY.reduce((s, r) => s + r.detrAmount, 0), appGross = mine.reduce((s, d) => s + d.deductible, 0), appRef = mine.reduce((s, d) => s + (d.refund || 0), 0), appTot = mine.reduce((s, d) => s + eff(d), 0);
     const kv = (a, b, cls) => '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
     const sec = (title, n, body, open, cls) => n ? '<details class="rdet"' + (open ? ' open' : '') + '><summary class="kv' + (cls ? ' ' + cls : '') + '"><span>' + title + ' <em class="muted small">(' + n + ')</em></span><span></span></summary><div class="dl">' + body + '</div></details>' : '';
