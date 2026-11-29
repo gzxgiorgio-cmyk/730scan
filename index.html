@@ -422,8 +422,8 @@ details.rdet[open]>summary>span:first-child::after{content:"▴"}
     <div class="card"><h3>Per rigo del quadro E</h3><div id="r-cats" style="display:grid;gap:12px"></div></div>
     <div class="card">
       <h3>Controllo con il 730 precompilato</h3>
-      <p class="muted small">Carica gli elenchi delle spese sanitarie scaricati dal Sistema TS (file CSV, uno per persona, anche più insieme). L'app li confronta con i documenti archiviati e ti dice cosa manca, cosa è in più e cosa ha un importo diverso. Il codice fiscale viene letto dal nome del file.</p>
-      <div class="field"><label for="ts-file">File CSV delle spese sanitarie</label><input type="file" id="ts-file" accept=".csv,text/csv,text/plain" multiple></div>
+      <p class="muted small">Carica gli elenchi delle spese sanitarie del 730 precompilato (file Excel «documenti di spesa») o del Sistema TS (file CSV): uno per persona, anche più insieme e anche di tipo diverso. L'app li confronta con i documenti archiviati e ti dice cosa manca, cosa è in più e cosa ha un importo diverso. Se il codice fiscale non è nel nome del file ti chiede di chi è l'elenco.</p>
+      <div class="field"><label for="ts-file">File CSV delle spese sanitarie</label><input type="file" id="ts-file" accept=".csv,.xls,.xlsx,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple></div>
       <div id="ts-out"></div>
     </div>
     <div class="card">
@@ -1621,11 +1621,44 @@ function compareTs(rows, docs) {
   rows.forEach(r => { delete r._m; });
   return { pairs, missing, extra, notDed };
 }
+
+/* stesso controllo con l'elenco «Documenti di spesa» del 730 precompilato (file Excel .xls/.xlsx, già letto in righe di celle) */
+function parseTsSheet(aoa, fileName) {
+  const hi = (aoa || []).findIndex(r => r.some(x => /^Data emissione/i.test(String(x))) && r.some(x => /Partita IVA/i.test(String(x))));
+  if (hi < 0) return null;
+  const H = aoa[hi].map(x => String(x || '').trim());
+  const col = (re, from) => { for (let i = from || 0; i < H.length; i++) if (re.test(H[i])) return i; return -1; };
+  const cE = col(/^Data emissione/i), cP = col(/^Data pagamento/i), cN = col(/^Numero/i), cD = col(/^Denominazione/i), cV = col(/^Partita IVA/i), cT = col(/^Totale Importo/i);
+  const cTy = col(/^Tipologia/i, cT + 1), cI = col(/^Importo pagato/i), cR = col(/^Rimborsi/i);
+  if (cE < 0 || cV < 0 || cTy < 0 || cI < 0) return null;
+  const n = x => typeof x === 'number' ? x : (String(x || '').trim() ? parseFloat(String(x).replace(/\./g, '').replace(',', '.')) : NaN);
+  const iso = s => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s || '').trim()); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+  const rows = []; let cur = null;
+  aoa.slice(hi + 1).forEach(r => {
+    if (iso(r[cE])) {
+      cur = { date: iso(r[cE]), datePay: iso(r[cP]) || iso(r[cE]), numero: String(r[cN] || '').trim(), tipoSogg: '', name: String(r[cD] || '').replace(/\s+/g, ' ').trim(), vat: String(r[cV] || '').replace(/\D/g, ''), total: n(r[cT]), detr: 'SI', items: [] };
+      rows.push(cur);
+    }
+    if (cur && String(r[cTy] || '').trim()) { const rb = cR >= 0 ? (n(r[cR]) || 0) : 0; const ty = String(r[cTy]).trim(); cur.items.push({ type: ty, amount: round2((n(r[cI]) || 0) - rb), detr: /^AA\b/i.test(ty) ? 'NO' : 'SI' }); }
+  });
+  if (!rows.length) return null;
+  rows.forEach(r => {
+    if (!(r.total >= 0)) r.total = round2(r.items.reduce((s, i) => s + i.amount, 0));
+    r.detrAmount = round2(Math.max(0, r.items.filter(i => i.detr === 'SI').reduce((s, i) => s + i.amount, 0)));
+    r.detr = r.detrAmount <= 0 ? 'NO' : (r.items.some(i => i.detr === 'NO') ? 'Parzialmente' : 'SI');
+    r.types = [...new Set(r.items.map(i => i.type.replace(/\s*-.*$/, '')))].join(', ');
+  });
+  const m = /[A-Z]{6}\d{2}[A-EHLMPRST]\d{2}[A-Z]\d{3}[A-Z]/i.exec(String(fileName || ''));
+  const cnt = {}; rows.forEach(r => { const y = r.datePay.slice(0, 4); cnt[y] = (cnt[y] || 0) + 1; });
+  return { cf: m ? m[0].toUpperCase() : '', year: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '', rows, fileName: fileName || '', fonte: 'precompilato' };
+}
+
+const tsShortName = s => String(s || '').replace(/\s{2,}.*$/, '').replace(/\s+(VIA|V\.LE|VIALE|CORSO|C\.SO|PIAZZA|P\.ZZA|LARGO|STRADA|LOC\.?|FRAZ\.?)\s.*$/i, '').trim();
 /* ===== APP ===== */
 (function () {
 'use strict';
 const PREVIEW = false;
-const APP_VERSION = '2026-11-27.7';
+const APP_VERSION = '2026-11-29.2';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => { const v = Math.round((Number(n) || 0) * 100) / 100, s = Math.abs(v).toFixed(2), p = s.split('.'); return (v < 0 ? '−' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; };
@@ -2620,6 +2653,15 @@ function renderReport() {
   $('r-cats').innerHTML = catsHtml(list);
 }
 /* ---------- Controllo con il precompilato (spese sanitarie, CSV del Sistema TS) ---------- */
+let xlsxReady = null;
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (xlsxReady) return xlsxReady;
+  const urls = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.core.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.core.min.js'];
+  const tryLoad = i => new Promise((res, rej) => { const s = document.createElement('script'); s.src = urls[i]; s.onload = () => window.XLSX ? res(window.XLSX) : rej(new Error('script')); s.onerror = () => rej(new Error('script')); document.head.appendChild(s); }).catch(e => i + 1 < urls.length ? tryLoad(i + 1) : Promise.reject(e));
+  xlsxReady = tryLoad(0).catch(e => { xlsxReady = null; throw e; });
+  return xlsxReady;
+}
 let tsFiles = [];
 function renderTs() {
   const out = $('ts-out'); if (!out) return;
@@ -2635,9 +2677,9 @@ function renderTs() {
     const tsTot = P.rows.reduce((s, r) => s + r.detrAmount, 0), appTot = mine.reduce((s, d) => s + eff(d), 0);
     const kv = (a, b, cls) => '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
     const sec = (title, n, body, open, cls) => n ? '<details class="rdet"' + (open ? ' open' : '') + '><summary class="kv' + (cls ? ' ' + cls : '') + '"><span>' + title + ' <em class="muted small">(' + n + ')</em></span><span></span></summary><div class="dl">' + body + '</div></details>' : '';
-    const tsRow = r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.datePay)) + '</span><span class="ds">' + esc(r.name.replace(/\s{2,}.*/, '')) + ' <em>· ' + esc(r.types) + '</em></span><span class="dv">' + eur(r.detrAmount) + '</span></div>';
+    const tsRow = r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.datePay)) + '</span><span class="ds">' + esc(tsShortName(r.name)) + ' <em>· ' + esc(r.types) + '</em></span><span class="dv">' + eur(r.detrAmount) + '</span></div>';
     const appRow = d => '<button type="button" class="dli" data-act="edit" data-id="' + esc(d.id) + '"><span class="dd">' + esc(isoToIt(d.date)) + '</span><span class="ds">' + esc(d.supplier || DOC_SHORT[d.type] || 'Documento') + (d.summary ? ' <em>· ' + esc(d.summary) + '</em>' : '') + '</span><span class="dv">' + eur(d.amount) + '</span></button>';
-    const diffRow = p => '<button type="button" class="dli" data-act="edit" data-id="' + esc(p.d.id) + '"><span class="dd">' + esc(isoToIt(p.d.date)) + '</span><span class="ds">' + esc(p.r.name.replace(/\s{2,}.*/, '')) + ' <em>· precompilato ' + eur(p.r.detrAmount) + ' (totale ' + eur(p.r.total) + ')</em></span><span class="dv">app ' + eur(p.d.amount) + '</span></button>';
+    const diffRow = p => '<button type="button" class="dli" data-act="edit" data-id="' + esc(p.d.id) + '"><span class="dd">' + esc(isoToIt(p.d.date)) + '</span><span class="ds">' + esc(p.tsShortName(r.name)) + ' <em>· precompilato ' + eur(p.r.detrAmount) + ' (totale ' + eur(p.r.total) + ')</em></span><span class="dv">app ' + eur(p.d.amount) + '</span></button>';
     const ok = R.pairs.filter(p => p.kind === 'ok'), df = R.pairs.filter(p => p.kind === 'diff');
     head += kv('Spese detraibili nel precompilato', eur(tsTot)) + kv('Importo ammesso nell\'app (rigo E1)', eur(appTot)) + kv('Differenza', eur(round2(appTot - tsTot)), Math.abs(appTot - tsTot) > 0.5 ? 'warn' : '');
     head += kv(R.pairs.length + ' di ' + (P.rows.length - R.notDed.length) + ' spese del precompilato ritrovate', '', 'sum');
@@ -2646,7 +2688,7 @@ function renderTs() {
       sec('Importo diverso', df.length, df.map(diffRow).join(''), true, 'warn') +
       sec('Nell\'app ma non nel precompilato', R.extra.length, R.extra.map(appRow).join(''), true) +
       sec('Corrispondono', ok.length, ok.map(p => appRow(p.d)).join(''), false) +
-      sec('Nel precompilato ma non detraibili', R.notDed.length, R.notDed.map(r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.datePay)) + '</span><span class="ds">' + esc(r.name.replace(/\s{2,}.*/, '')) + '</span><span class="dv">' + eur(r.total) + '</span></div>').join(''), false) +
+      sec('Nel precompilato ma non detraibili', R.notDed.length, R.notDed.map(r => '<div class="dli" style="cursor:default"><span class="dd">' + esc(isoToIt(r.datePay)) + '</span><span class="ds">' + esc(tsShortName(r.name)) + '</span><span class="dv">' + eur(r.total) + '</span></div>').join(''), false) +
       (!R.missing.length && !df.length && !R.extra.length ? '<p class="small" style="margin-top:8px">Tutto corrisponde: nessuna spesa mancante e nessuna in più.</p>' : '') + '</div>';
   }).join('');
 }
@@ -2656,8 +2698,12 @@ document.addEventListener('change', async e => {
     const fs = [...t.files]; t.value = '';
     tsFiles = [];
     for (const f of fs) {
-      try { const p = parseTsCsv(await f.text(), f.name); tsFiles.push(p ? { name: f.name, p } : { name: f.name, err: 'Questo file non sembra un elenco di spese sanitarie del Sistema TS (mancano le colonne «Data emissione» e «Tipo spesa»).' }); }
-      catch (er) { tsFiles.push({ name: f.name, err: 'Non riesco a leggere questo file.' }); }
+      try {
+        let p = null;
+        if (/\.xlsx?$/i.test(f.name)) { const X = await loadXlsx(); const wb = X.read(new Uint8Array(await f.arrayBuffer()), { type: 'array' }); p = parseTsSheet(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }), f.name); }
+        else p = parseTsCsv(await f.text(), f.name);
+        tsFiles.push(p ? { name: f.name, p } : { name: f.name, err: 'Questo file non sembra un elenco di spese sanitarie (non trovo le colonne «Data emissione», «Partita IVA» e «Tipologia»).' });
+      } catch (er) { tsFiles.push({ name: f.name, err: /xls|Failed|fetch|script/i.test(String(er && er.message || er)) && !/parse/i.test(String(er && er.message)) ? 'Per leggere i file Excel serve la connessione internet la prima volta. Riprova quando sei online.' : 'Non riesco a leggere questo file.' }); }
     }
     renderTs();
   } else if (t.dataset && t.dataset.tsf != null && t.dataset.tsf !== '') { const f = tsFiles[+t.dataset.tsf]; if (f && f.p) { f.p.cf = t.value; renderTs(); } }
