@@ -113,12 +113,18 @@ Future<void> _shot(WidgetTester t, String name, Widget w, Size size, double dpr,
     await t.pumpAndSettle();
   }
   // le foto si caricano davvero dal disco prima dello scatto
+  // (con un tetto di tempo, così un'immagine che non arriva non blocca la prova)
   await t.runAsync(() async {
-    for (final el in find.byType(Image).evaluate()) {
-      await precacheImage((el.widget as Image).image, el);
+    for (final el in find.byType(Image).evaluate().toList()) {
+      await Future.any([
+        precacheImage((el.widget as Image).image, el),
+        Future<void>.delayed(const Duration(seconds: 3)),
+      ]);
     }
   });
-  await t.pumpAndSettle();
+  for (var i = 0; i < 5; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('schermate/$name.png'));
 }
 
