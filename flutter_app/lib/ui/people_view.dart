@@ -82,7 +82,6 @@ class _PeopleViewState extends State<PeopleView> {
       await store.savePerson(x.copyWith(name: n.text.trim(), rel: rel));
     }
     if (res == 'remove') await store.removePerson(x.cf);
-    n.dispose();
   }
 
   @override

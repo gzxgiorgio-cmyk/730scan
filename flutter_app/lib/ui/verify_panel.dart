@@ -286,19 +286,21 @@ class _VerifyPanelState extends State<VerifyPanel> {
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
           title: const Text('Nuova persona'),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Ho salvato il codice fiscale $cf: da ora lo riconosco nei documenti. Come si chiama?'),
-            const SizedBox(height: 12),
-            TextField(controller: name, autofocus: true, decoration: const InputDecoration(hintText: 'Nome')),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: rel,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Ruolo in famiglia'),
-              items: [for (final r in relLabels.entries) DropdownMenuItem(value: r.key, child: Text(r.value))],
-              onChanged: (v) => set(() => rel = v ?? ''),
-            ),
-          ]),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Ho salvato il codice fiscale $cf: da ora lo riconosco nei documenti. Come si chiama?'),
+              const SizedBox(height: 12),
+              TextField(controller: name, autofocus: true, decoration: const InputDecoration(hintText: 'Nome')),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: rel,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Ruolo in famiglia'),
+                items: [for (final r in relLabels.entries) DropdownMenuItem(value: r.key, child: Text(r.value))],
+                onChanged: (v) => set(() => rel = v ?? ''),
+              ),
+            ]),
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Più tardi')),
             FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Salva')),
@@ -309,7 +311,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
     if (ok == true && (name.text.trim().isNotEmpty || rel.isNotEmpty)) {
       await store.savePerson(Person(name.text.trim(), cf, rel: rel));
     }
-    name.dispose();
+    // il controller non si chiude qui: il dialogo può essere ancora in animazione di chiusura
   }
 
   Future<void> _delete() async {
