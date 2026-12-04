@@ -27,32 +27,27 @@ sed -i.bak 's/android:label="scan730"/android:label="730 Scan"/' android/app/src
 
 # 3) Linux e Windows: la libreria nativa scaricata dalle release ufficiali e copiata accanto al programma
 mkdir -p third_party/onnxruntime
-# Scarica un archivio della release ufficiale. Con gh (e GH_TOKEN, come su GitHub Actions) cerca il file per nome;
-# altrimenti usa l'indirizzo diretto.
-fetch() { # $1 = modello del nome del file, $2 = destinazione
+# La libreria arriva dal pacchetto ufficiale ONNX Runtime per Python (PyPI), che contiene la stessa libreria
+# nativa con l'API C usata dall'app. Si scarica il pacchetto della piattaforma e se ne estrae solo la libreria.
+PY=$(command -v python || command -v python3)
+ort_lib() { # $1 = piattaforma del pacchetto, $2 = file dentro il pacchetto, $3 = destinazione
   local tmp; tmp=$(mktemp -d)
-  if command -v gh >/dev/null && [ -n "${GH_TOKEN:-}" ]; then
-    if ! gh release download "v${ORT_VERSION}" -R microsoft/onnxruntime -p "$1" -D "$tmp"; then
-      echo "File disponibili nella release v${ORT_VERSION}:"; gh release view "v${ORT_VERSION}" -R microsoft/onnxruntime --json assets --jq '.assets[].name'
-      return 1
-    fi
-    mv "$tmp"/* "$2"
-  else
-    curl -fsSL --retry 3 -o "$2" "https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/${1//\*/$ORT_VERSION}"
-  fi
+  "$PY" -m pip download --quiet "onnxruntime==${ORT_VERSION}" --no-deps --only-binary=:all: \
+    --platform "$1" --python-version 3.12 -d "$tmp"
+  "$PY" - "$tmp" "$2" "$3" <<'PYEOF'
+import glob, sys, zipfile
+whl = glob.glob(sys.argv[1] + '/*.whl')[0]
+with zipfile.ZipFile(whl) as z, open(sys.argv[3], 'wb') as out:
+    out.write(z.read(sys.argv[2]))
+PYEOF
 }
-
 if [ ! -f third_party/onnxruntime/linux/libonnxruntime.so ]; then
-  mkdir -p third_party/onnxruntime/linux /tmp/ort-linux
-  fetch "onnxruntime-linux-x64-*.tgz" /tmp/ort-linux.tgz
-  tar -xzf /tmp/ort-linux.tgz -C /tmp/ort-linux
-  cp "$(find /tmp/ort-linux -name 'libonnxruntime.so.*' -type f | head -1)" third_party/onnxruntime/linux/libonnxruntime.so
+  mkdir -p third_party/onnxruntime/linux
+  ort_lib manylinux_2_27_x86_64 "onnxruntime/capi/libonnxruntime.so.${ORT_VERSION}" third_party/onnxruntime/linux/libonnxruntime.so
 fi
 if [ ! -f third_party/onnxruntime/windows/onnxruntime.dll ]; then
-  mkdir -p third_party/onnxruntime/windows /tmp/ort-win
-  fetch "onnxruntime-win-x64-*.zip" /tmp/ort-win.zip
-  unzip -q -o /tmp/ort-win.zip -d /tmp/ort-win
-  cp "$(find /tmp/ort-win -name 'onnxruntime.dll' -type f | head -1)" third_party/onnxruntime/windows/onnxruntime.dll
+  mkdir -p third_party/onnxruntime/windows
+  ort_lib win_amd64 onnxruntime/capi/onnxruntime.dll third_party/onnxruntime/windows/onnxruntime.dll
 fi
 
 if ! grep -q onnxruntime linux/CMakeLists.txt; then
