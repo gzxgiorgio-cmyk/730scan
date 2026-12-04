@@ -68,19 +68,19 @@ class _DocsViewState extends State<DocsView> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Kicker('Detraibili'),
-                    Money(r.detTotal, size: 30, color: p.primary),
+                    FittedBox(fit: BoxFit.scaleDown, child: Money(r.detTotal, size: 30, color: p.primary)),
                   ]),
                 ),
                 if (r.dedTotal > 0)
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     const Kicker('Deducibili'),
-                    Money(r.dedTotal, size: 18, color: p.ded),
+                    FittedBox(fit: BoxFit.scaleDown, child: Money(r.dedTotal, size: 18, color: p.ded)),
                   ]),
                 if (r.toClassify > 0) ...[
                   const SizedBox(width: 14),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Kicker('Da classificare', color: p.accent),
-                    Money(r.toClassify, size: 18, color: p.accent),
+                    FittedBox(fit: BoxFit.scaleDown, child: Money(r.toClassify, size: 18, color: p.accent)),
                   ]),
                 ],
               ]),
@@ -99,11 +99,18 @@ class _DocsViewState extends State<DocsView> {
                 SumLine('Rimborsato', r.refunded),
               ],
               Row(children: [
-                Text('${r.docs.length} documenti',
-                    style: TextStyle(fontFamily: fontMono, fontSize: 12, color: p.muted)),
-                const Spacer(),
-                Text(detail ? 'Nascondi dettaglio' : 'Dettaglio per rigo',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.primary)),
+                Expanded(
+                  child: Text('${r.docs.length} documenti',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: fontMono, fontSize: 12, color: p.muted)),
+                ),
+                Flexible(
+                  child: Text(detail ? 'Nascondi dettaglio' : 'Dettaglio per rigo',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.primary)),
+                ),
                 Icon(detail ? Icons.expand_less : Icons.expand_more, size: 18, color: p.primary),
               ]),
             ]),

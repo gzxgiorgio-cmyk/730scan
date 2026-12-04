@@ -189,12 +189,18 @@ class _AppShellState extends State<AppShell> {
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => tab = i),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        child: Column(children: [
           Container(height: 3, width: 36, color: on ? p.primary : Colors.transparent),
-          const SizedBox(height: 6),
+          const Spacer(),
           Icon(icon, size: 22, color: on ? p.primary : p.muted),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: on ? p.primary : p.muted)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 11.5, height: 1.2, fontWeight: FontWeight.w600, color: on ? p.primary : p.muted)),
+          ),
+          const Spacer(),
         ]),
       ),
     );

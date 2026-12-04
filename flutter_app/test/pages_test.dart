@@ -41,9 +41,13 @@ void _size(WidgetTester t, Size s) {
   addTearDown(t.view.reset);
 }
 
-/// Lascia girare l'I/O reale su disco (salvataggi) dentro i test dei widget.
+/// Lascia girare l'I/O reale su disco (salvataggi) dentro i test dei widget: più giri, perché ogni
+/// scrittura completata fa partire il passo successivo solo al pump seguente.
 Future<void> _io(WidgetTester t) async {
-  await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+  for (var i = 0; i < 6; i++) {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await t.pump();
+  }
   await t.pumpAndSettle();
 }
 
@@ -76,11 +80,16 @@ void main() {
       _size(t, s);
       await t.pumpWidget(_app(VerifyPage(store: store, expense: _expense(id: 'n1'), isNew: true)));
       await t.pumpAndSettle();
-      for (final label in ['Importo ammesso', 'Rimborsato per intero', 'Rigo del 730', 'Fornitore della prestazione']) {
+      for (final label in [
+        'Importo ammesso',
+        'Non detraibile',
+        'Rimborsato per intero',
+        'Rigo del 730',
+        'Fornitore della prestazione'
+      ]) {
         await t.scrollUntilVisible(find.text(label), 200, scrollable: find.byType(Scrollable).first);
         expect(find.text(label), findsOneWidget);
       }
-      expect(find.text('Non detraibile'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }
