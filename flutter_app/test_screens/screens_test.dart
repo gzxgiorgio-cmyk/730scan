@@ -119,8 +119,7 @@ const phone = Size(390, 844), pc = Size(1366, 850);
 void main() {
   setUpAll(() async {
     await _fonts();
-    final dir = await Directory.systemTemp.createTemp('scan730_screens');
-    store = await Store.inDirectory(dir);
+    store = Store.memory();
     await store.setPeople(const [
       Person('Mario', 'RSSMRA80A01H501U', rel: 'dich'),
       Person('Anna', 'BNCNNA82C41H501X', rel: 'con'),

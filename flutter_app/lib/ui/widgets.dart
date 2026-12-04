@@ -79,15 +79,17 @@ class CardBox extends StatelessWidget {
   const CardBox({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.color});
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => SizedBox(
         width: double.infinity,
-        padding: padding,
-        decoration: BoxDecoration(
+        child: Material(
           color: color ?? context.pal.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: context.pal.line),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: context.pal.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(padding: padding, child: child),
         ),
-        child: child,
       );
 }
 

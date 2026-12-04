@@ -9,10 +9,14 @@ import 'models.dart';
 /// Archivio locale: un file JSON nella cartella documenti dell'app, più le foto. Niente server.
 class Store extends ChangeNotifier {
   final Directory dir;
+  final bool _memory;
   final List<Expense> expenses = [];
   final List<Person> people = [];
 
-  Store._(this.dir);
+  Store._(this.dir, [this._memory = false]);
+
+  /// Archivio solo in memoria, senza scritture su disco (per i test e le anteprime).
+  factory Store.memory() => Store._(Directory.systemTemp, true);
 
   static Future<Store> open() async {
     final base = await getApplicationDocumentsDirectory();
@@ -53,6 +57,10 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> _save() async {
+    if (_memory) {
+      notifyListeners();
+      return;
+    }
     final tmp = File('${_file.path}.tmp');
     await tmp.writeAsString(
       jsonEncode({

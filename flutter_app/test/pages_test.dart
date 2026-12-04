@@ -1,7 +1,5 @@
 // Le schermate si costruiscono senza errori di impaginazione, su telefono e su PC,
 // il salvataggio passa dai controlli della web app e i codici fiscali nuovi vengono ricordati.
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,21 +39,12 @@ void _size(WidgetTester t, Size s) {
   addTearDown(t.view.reset);
 }
 
-/// Lascia girare l'I/O reale su disco (salvataggi) dentro i test dei widget: più giri, perché ogni
-/// scrittura completata fa partire il passo successivo solo al pump seguente.
-Future<void> _io(WidgetTester t) async {
-  for (var i = 0; i < 6; i++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
-    await t.pump();
-  }
-  await t.pumpAndSettle();
-}
+Future<void> _io(WidgetTester t) => t.pumpAndSettle();
 
 void main() {
   late Store store;
   setUp(() async {
-    final dir = await Directory.systemTemp.createTemp('scan730');
-    store = await Store.inDirectory(dir);
+    store = Store.memory();
     await store.setPeople(const [Person('Mario Rossi', 'RSSMRA80A01H501U')]);
     await store.upsert(_expense(id: 'a1'));
   });
