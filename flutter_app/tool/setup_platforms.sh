@@ -23,6 +23,18 @@ if ! grep -q onnxruntime-android "$GRADLE"; then
     printf "\ndependencies {\n    implementation 'com.microsoft.onnxruntime:onnxruntime-android:%s'\n}\n" "$ORT_VERSION" >> "$GRADLE"
   fi
 fi
+# Il controllo "lintVital" dei plugin in compilazione release va in errore con alcune combinazioni di versioni
+# (errore interno di lint su image_picker_android): non cambia l'APK, quindi lo si salta.
+ROOT_GRADLE=android/build.gradle.kts
+[ -f "$ROOT_GRADLE" ] || ROOT_GRADLE=android/build.gradle
+if ! grep -q lintVital "$ROOT_GRADLE"; then
+  cat >> "$ROOT_GRADLE" <<'EOF'
+
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+}
+EOF
+fi
 sed -i.bak 's/android:label="scan730"/android:label="730 Scan"/' android/app/src/main/AndroidManifest.xml && rm -f android/app/src/main/AndroidManifest.xml.bak
 
 # 3) Linux e Windows: la libreria nativa scaricata dalle release ufficiali e copiata accanto al programma
