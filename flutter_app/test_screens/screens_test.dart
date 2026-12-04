@@ -1,6 +1,7 @@
 // Disegna le schermate principali con i caratteri veri, a misura di telefono e di PC, con dati di esempio
 // fittizi. Si lancia con: flutter test test_screens --update-goldens  → immagini in test_screens/schermate/.
 // Non è un test di regressione: serve a guardare l'aspetto (la compilazione su GitHub le pubblica come artifact).
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -106,24 +107,30 @@ Future<void> _shot(WidgetTester t, String name, Widget w, Size size, double dpr,
   t.view.physicalSize = size * dpr;
   t.view.devicePixelRatio = dpr;
   addTearDown(t.view.reset);
+  // Le foto vanno caricate dal disco prima di disegnare (nei test il tempo è simulato e l'I/O vero
+  // non avanza da solo): si mettono in cache con le stesse chiavi che useranno i widget.
+  await t.runAsync(() async {
+    for (final f in ['test_screens/esempio_farmacia.jpg', 'test_screens/esempio_fattura.jpg']) {
+      final file = File(f);
+      for (final ImageProvider prov in [
+        FileImage(file),
+        ResizeImage(FileImage(file), width: 160),
+        ResizeImage(FileImage(file), width: 900),
+      ]) {
+        final done = Completer<void>();
+        final stream = prov.resolve(ImageConfiguration.empty);
+        final l = ImageStreamListener((_, __) => done.complete(), onError: (e, _) => done.complete());
+        stream.addListener(l);
+        await done.future.timeout(const Duration(seconds: 5), onTimeout: () {});
+        stream.removeListener(l);
+      }
+    }
+  });
   await t.pumpWidget(w);
   await t.pumpAndSettle();
   if (act != null) {
     await act();
     await t.pumpAndSettle();
-  }
-  // le foto si caricano davvero dal disco prima dello scatto
-  // (con un tetto di tempo, così un'immagine che non arriva non blocca la prova)
-  await t.runAsync(() async {
-    for (final el in find.byType(Image).evaluate().toList()) {
-      await Future.any([
-        precacheImage((el.widget as Image).image, el),
-        Future<void>.delayed(const Duration(seconds: 3)),
-      ]);
-    }
-  });
-  for (var i = 0; i < 5; i++) {
-    await t.pump(const Duration(milliseconds: 50));
   }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('schermate/$name.png'));
 }

@@ -619,7 +619,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
     final img = e.imageFile;
     final hasImg = img != null && File(img).existsSync();
     return LayoutBuilder(builder: (context, box) {
-      final side = box.maxWidth >= 760 && hasImg;
+      final side = box.maxWidth >= 640 && hasImg;
       final form = ListView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
         children: [
