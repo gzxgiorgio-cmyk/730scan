@@ -1,0 +1,15 @@
+# generati da Flutter o da tool/setup_platforms.sh
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+android/
+linux/
+windows/
+macos/
+ios/
+web/
+third_party/
+*.iml
+.idea/

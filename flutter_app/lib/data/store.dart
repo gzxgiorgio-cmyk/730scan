@@ -1,0 +1,115 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'models.dart';
+
+/// Archivio locale: un file JSON nella cartella documenti dell'app, più le foto. Niente server.
+class Store extends ChangeNotifier {
+  final Directory dir;
+  final List<Expense> expenses = [];
+  final List<Person> people = [];
+
+  Store._(this.dir);
+
+  static Future<Store> open() async {
+    final base = await getApplicationDocumentsDirectory();
+    return inDirectory(Directory('${base.path}${Platform.pathSeparator}730scan'));
+  }
+
+  /// Archivio in una cartella qualsiasi (usato anche dai test).
+  static Future<Store> inDirectory(Directory dir) async {
+    await Directory('${dir.path}${Platform.pathSeparator}immagini').create(recursive: true);
+    final s = Store._(dir);
+    await s._load();
+    return s;
+  }
+
+  File get _file => File('${dir.path}${Platform.pathSeparator}archivio.json');
+  String get imagesDir => '${dir.path}${Platform.pathSeparator}immagini';
+
+  Future<void> _load() async {
+    if (!await _file.exists()) return;
+    try {
+      final j = jsonDecode(await _file.readAsString()) as Map<String, Object?>;
+      expenses.addAll(
+        ((j['expenses'] as List?) ?? []).map(
+          (e) => Expense.fromJson((e as Map).cast()),
+        ),
+      );
+      people.addAll(
+        ((j['people'] as List?) ?? []).map(
+          (e) => Person.fromJson((e as Map).cast()),
+        ),
+      );
+    } catch (e) {
+      // file danneggiato: lo si mette da parte invece di perderlo
+      await _file.rename(
+        '${_file.path}.danneggiato-${DateTime.now().millisecondsSinceEpoch}',
+      );
+    }
+  }
+
+  Future<void> _save() async {
+    final tmp = File('${_file.path}.tmp');
+    await tmp.writeAsString(
+      jsonEncode({
+        'version': 1,
+        'expenses': expenses.map((e) => e.toJson()).toList(),
+        'people': people.map((p) => p.toJson()).toList(),
+      }),
+    );
+    await tmp.rename(_file.path); // scrittura atomica
+    notifyListeners();
+  }
+
+  Future<void> upsert(Expense e) async {
+    final i = expenses.indexWhere((x) => x.id == e.id);
+    if (i >= 0) {
+      expenses[i] = e;
+    } else {
+      expenses.add(e);
+    }
+    await _save();
+  }
+
+  Future<void> remove(Expense e) async {
+    expenses.removeWhere((x) => x.id == e.id);
+    final f = e.imageFile;
+    if (f != null) {
+      try {
+        await File(f).delete();
+      } catch (_) {}
+    }
+    await _save();
+  }
+
+  Future<void> setPeople(List<Person> list) async {
+    people
+      ..clear()
+      ..addAll(list);
+    await _save();
+  }
+
+  /// Copia la foto nell'archivio dell'app e restituisce il nuovo percorso.
+  Future<String> keepImage(String path, String id) async {
+    final ext = path.contains('.') ? path.substring(path.lastIndexOf('.')) : '.jpg';
+    final dest = '$imagesDir${Platform.pathSeparator}$id$ext';
+    await File(path).copy(dest);
+    return dest;
+  }
+
+  String personName(String cf) {
+    for (final p in people) {
+      if (p.cf == cf) return p.name;
+    }
+    return '';
+  }
+
+  List<int> get years {
+    final s = expenses.map((e) => e.fiscalYear).toSet()..add(DateTime.now().year);
+    return s.toList()..sort((a, b) => b - a);
+  }
+}

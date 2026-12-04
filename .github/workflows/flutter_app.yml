@@ -1,0 +1,97 @@
+# Compila l'app Flutter (cartella flutter_app) per Android e Windows e la pubblica
+# nella release "app-flutter" del repository, da cui si scaricano APK e programma per PC.
+name: App Flutter
+
+on:
+  push:
+    branches: [flutter]
+    paths: ['flutter_app/**', '.github/workflows/flutter_app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  android:
+    needs: verifica
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: bash tool/setup_platforms.sh
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk ../730scan-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: 730scan-android.apk
+
+  windows:
+    needs: verifica
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: bash tool/setup_platforms.sh
+      - run: flutter build windows --release
+      - name: Comprimi il programma
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath ../730scan-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: 730scan-windows.zip
+
+  pubblica:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-flutter
+          name: App Flutter (ultima versione)
+          prerelease: true
+          make_latest: false
+          body: |
+            Versione Flutter di 730 Scan, compilata dal ramo `flutter` (commit ${{ github.sha }}).
+            - **730scan-android.apk**: installalo sul telefono (consenti l'installazione da origini sconosciute).
+            - **730scan-windows.zip**: estrai la cartella e avvia `scan730.exe`.
+          files: |
+            730scan-android.apk
+            730scan-windows.zip

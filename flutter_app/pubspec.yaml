@@ -1,0 +1,27 @@
+name: scan730
+description: "730 Scan: raccolta e classificazione delle spese detraibili del 730, con lettura OCR sul dispositivo."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  image_picker: ^1.1.2
+  path_provider: ^2.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/models/det.onnx
+    - assets/models/rec.onnx
+    - assets/models/chars.json

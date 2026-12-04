@@ -1,0 +1,15 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - lib/core/parse/rules.g.dart
+  errors:
+    # package:flutter/material.dart è deprecato a favore di package:material_ui nelle ultime versioni di Flutter,
+    # ma funziona ancora ed è compatibile anche con le versioni precedenti: per ora si continua a usarlo.
+    deprecated_member_use: ignore
+
+linter:
+  rules:
+    avoid_relative_lib_imports: false
+    constant_identifier_names: false
+    non_constant_identifier_names: false
