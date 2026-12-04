@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'docs_view.dart';
+import 'more_view.dart';
 import 'people_view.dart';
 import 'report_view.dart';
 import 'scan_panel.dart';
@@ -23,7 +24,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int tab = 0; // 0 documenti, 1 report, 2 persone
+  int tab = 0; // 0 documenti, 1 report, 2 persone, 3 altro
   late int year = widget.store.years.first;
   String? selectedId; // documento aperto nel pannello di destra (PC)
   String? scanning; // foto in lettura nel pannello di destra (PC)
@@ -126,12 +127,13 @@ class _AppShellState extends State<AppShell> {
     final body = switch (tab) {
       1 => ReportView(store: store, year: year),
       2 => PeopleView(store: store),
+      3 => MoreView(store: store),
       _ => DocsView(store: store, year: year, onOpen: _open),
     };
     return Scaffold(
       appBar: AppBar(
         title: const Text('730 Scan'),
-        actions: [if (tab != 2) _yearPicker(), const SizedBox(width: 8)],
+        actions: [if (tab < 2) _yearPicker(), const SizedBox(width: 8)],
       ),
       body: body,
       bottomNavigationBar: Container(
@@ -175,7 +177,7 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
               _navItem(2, Icons.people_outline, 'Persone'),
-              const Expanded(child: SizedBox()),
+              _navItem(3, Icons.more_horiz, 'Altro'),
             ]),
           ),
         ),
@@ -221,6 +223,10 @@ class _AppShellState extends State<AppShell> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: PeopleView(store: store)),
         ),
+      3 => Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 700), child: MoreView(store: store)),
+        ),
       _ => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
             width: 430,
@@ -246,6 +252,7 @@ class _AppShellState extends State<AppShell> {
             _railItem(0, Icons.receipt_long_outlined, 'Documenti'),
             _railItem(1, Icons.pie_chart_outline, 'Report'),
             _railItem(2, Icons.people_outline, 'Persone'),
+            _railItem(3, Icons.more_horiz, 'Altro'),
             const Spacer(),
             FilledButton.icon(
               onPressed: () => _scan(source: ImageSource.gallery),

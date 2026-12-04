@@ -364,10 +364,11 @@ class _VerifyPanelState extends State<VerifyPanel> {
         decoration: InputDecoration(hintText: hint, suffixText: '€'),
       );
 
-  Widget _two(Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: a),
+  Widget _two(Widget a, Widget b, {int fa = 1, int fb = 1}) =>
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(flex: fa, child: a),
         const SizedBox(width: 10),
-        Expanded(child: b),
+        Expanded(flex: fb, child: b),
       ]);
 
   Widget _labeled(String label, Widget field) =>
@@ -410,8 +411,10 @@ class _VerifyPanelState extends State<VerifyPanel> {
               style: const TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
                 hintText: 'gg/mm/aaaa',
+                suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 suffixIcon: IconButton(
                   tooltip: 'Calendario',
+                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.calendar_month_outlined, size: 20),
                   onPressed: _pickDate,
                 ),
@@ -427,10 +430,12 @@ class _VerifyPanelState extends State<VerifyPanel> {
               onChanged: (v) => setState(() => fiscalYear = v ?? fiscalYear),
             ),
           ),
+          fa: 3,
+          fb: 2,
         ),
       ]),
       _block('Importi', [
-        _two(_labeled('Totale', _num(amount)), _labeled('Importo ammesso', _num(admitted, hint: 'come il totale'))),
+        _two(_labeled('Totale', _num(amount)), _labeled('Importo ammesso', _num(admitted, hint: '= totale'))),
         Row(children: [
           Text('Non detraibile', style: TextStyle(color: p.muted)),
           const Spacer(),
@@ -592,9 +597,16 @@ class _VerifyPanelState extends State<VerifyPanel> {
               ),
               const SizedBox(width: 8),
             ],
-            Expanded(child: OutlinedButton(onPressed: () => widget.onClose(false), child: const Text('Annulla'))),
+            Expanded(
+              flex: 2,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                onPressed: () => widget.onClose(false),
+                child: const Text('Annulla', maxLines: 1, softWrap: false),
+              ),
+            ),
             const SizedBox(width: 8),
-            Expanded(flex: 2, child: FilledButton(onPressed: busy ? null : _save, child: const Text('Salva'))),
+            Expanded(flex: 3, child: FilledButton(onPressed: busy ? null : _save, child: const Text('Salva'))),
           ]),
         ]),
       ),

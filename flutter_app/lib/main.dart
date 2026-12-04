@@ -20,13 +20,22 @@ class Scan730App extends StatelessWidget {
   const Scan730App({super.key, required this.store, this.themeMode = ThemeMode.system});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => _app(switch (store.look) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => themeMode,
+        }),
+      );
+
+  Widget _app(ThemeMode mode) => MaterialApp(
         title: '730 Scan',
         debugShowCheckedModeBanner: false,
         locale: const Locale('it'),
         supportedLocales: const [Locale('it')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        themeMode: themeMode,
+        themeMode: mode,
         theme: buildTheme(Palette.light, Brightness.light),
         darkTheme: buildTheme(Palette.dark, Brightness.dark),
         home: AppShell(store: store),

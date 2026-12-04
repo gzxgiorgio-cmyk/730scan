@@ -13,6 +13,9 @@ class Store extends ChangeNotifier {
   final List<Expense> expenses = [];
   final List<Person> people = [];
 
+  /// Aspetto: 'auto' (come il sistema), 'light' o 'dark'.
+  String look = 'auto';
+
   Store._(this.dir, [this._memory = false]);
 
   /// Archivio solo in memoria, senza scritture su disco (per i test e le anteprime).
@@ -91,6 +94,11 @@ class Store extends ChangeNotifier {
         await File(f).delete();
       } catch (_) {}
     }
+    await _save();
+  }
+
+  Future<void> setLook(String v) async {
+    look = v;
     await _save();
   }
 

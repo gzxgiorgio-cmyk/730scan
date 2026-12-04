@@ -89,6 +89,7 @@ Expense _doc(int i) {
     supplierVat: p.supplierVat,
     summary: p.summary,
     rawText: text,
+    imageFile: i == 0 ? 'test_screens/esempio_farmacia.jpg' : (i == 5 ? 'test_screens/esempio_fattura.jpg' : null),
   );
 }
 
@@ -111,6 +112,13 @@ Future<void> _shot(WidgetTester t, String name, Widget w, Size size, double dpr,
     await act();
     await t.pumpAndSettle();
   }
+  // le foto si caricano davvero dal disco prima dello scatto
+  await t.runAsync(() async {
+    for (final el in find.byType(Image).evaluate()) {
+      await precacheImage((el.widget as Image).image, el);
+    }
+  });
+  await t.pumpAndSettle();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('schermate/$name.png'));
 }
 
@@ -158,6 +166,10 @@ void main() {
       'PC: documenti con verifica',
       (t) => _shot(t, 'pc_1_documenti', _app(AppShell(store: store)), pc, 1,
           act: () => t.tap(find.text('FARMACIA CENTRALE').first)));
+  testWidgets(
+      'telefono: altro',
+      (t) =>
+          _shot(t, 'telefono_8_altro', _app(AppShell(store: store)), phone, 2, act: () => t.tap(find.text('Altro'))));
   testWidgets('PC: report',
       (t) => _shot(t, 'pc_2_report', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Report'))));
   testWidgets('PC: persone',
