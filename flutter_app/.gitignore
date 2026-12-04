@@ -13,3 +13,4 @@ web/
 third_party/
 *.iml
 .idea/
+test_screens/schermate/

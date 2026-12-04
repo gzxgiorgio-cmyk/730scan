@@ -1,0 +1,166 @@
+// Disegna le schermate principali con i caratteri veri, a misura di telefono e di PC, con dati di esempio
+// fittizi. Si lancia con: flutter test test_screens --update-goldens  → immagini in test_screens/schermate/.
+// Non è un test di regressione: serve a guardare l'aspetto (la compilazione su GitHub le pubblica come artifact).
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:scan730/core/parse/receipt_parser.dart';
+import 'package:scan730/data/models.dart';
+import 'package:scan730/data/store.dart';
+import 'package:scan730/ui/app_shell.dart';
+import 'package:scan730/ui/theme.dart';
+import 'package:scan730/ui/verify_panel.dart';
+
+const receipts = <(String, String, String)>[
+  // (data, codice fiscale, testo)
+  (
+    '2026-11-12',
+    'RSSMRA80A01H501U',
+    'FARMACIA CENTRALE\nP.IVA 01234567890\nDOCUMENTO COMMERCIALE\nTACHIPIRINA 500 10% 6,90\nANTIST. GOLA SPRAY 10% 11,50\nTOTALE COMPLESSIVO 18,40\nImporto pagato 18,40\n12-11-2026 10:42\nC.F. RSSMRA80A01H501U'
+  ),
+  (
+    '2026-11-05',
+    'RSSLCU12M15H501Y',
+    'AGENZIA IMMOBILIARE CASA FACILE\nFattura n. 21 del 05/11/2026\nProvvigione agenzia immobiliare acquisto abitazione principale\nImponibile 4.000,00\nIVA 22% 880,00\nTotale documento 4.880,00'
+  ),
+  (
+    '2026-10-02',
+    'BNCNNA82C41H501X',
+    'UNIVERSITA DEGLI STUDI DI TORINO\nTasse universitarie a.a. 2025/2026\nSeconda rata 650,00\nData versamento 02/10/2026'
+  ),
+  (
+    '2026-09-14',
+    'RSSMRA80A01H501U',
+    'OTTICA VISION SRL\nP.IVA 05555555555\n14/09/2026\nMONTATURA 120,00\nLENTI 2 PZ 330,00\nTOTALE 450,00'
+  ),
+  (
+    '2026-05-28',
+    'BNCNNA82C41H501X',
+    'CLINICA VETERINARIA AURORA\nFattura n. 77 del 28/05/2026\nVisita clinica cane 45,00\nVaccinazione cane 20,00\nImponibile 65,00\nIVA 22% 14,30\nTotale documento 79,30'
+  ),
+  (
+    '2026-03-09',
+    'BNCNNA82C41H501X',
+    'Studio Dentistico Bianchi\nFATTURA N. 112/2026 del 09/03/2026\nDescrizione: Igiene orale professionale\nImponibile 320,00\nImposta di bollo 2,00\nTotale documento 322,00'
+  ),
+];
+
+late Store store;
+
+Future<void> _fonts() async {
+  Future<void> fam(String name, List<String> files) async {
+    final l = FontLoader(name);
+    for (final f in files) {
+      l.addFont(rootBundle.load('assets/fonts/$f'));
+    }
+    await l.load();
+  }
+
+  await fam('Plex', ['IBMPlexSans-Regular.ttf', 'IBMPlexSans-Medium.ttf', 'IBMPlexSans-SemiBold.ttf']);
+  await fam('PlexCond', ['IBMPlexSansCondensed-SemiBold.ttf']);
+  await fam('PlexMono', ['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf', 'IBMPlexMono-SemiBold.ttf']);
+  final root = Platform.environment['FLUTTER_ROOT'] ?? '';
+  final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  if (icons.existsSync()) {
+    final l = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+    await l.load();
+  }
+}
+
+Expense _doc(int i) {
+  final (date, cf, text) = receipts[i];
+  final p = parseDocument(text, known: store.people.map((x) => x.cf).toList(), year: 2026);
+  return Expense(
+    id: 'd$i',
+    createdAt: DateTime(2026, 11, 20),
+    date: date,
+    fiscalYear: 2026,
+    type: p.type,
+    category: i == 3 ? 'ND' : p.category,
+    amount: p.amount ?? 0,
+    deductible: p.deductible,
+    refund: i == 5 ? 100 : 0,
+    cf: cf,
+    supplier: p.supplier,
+    supplierVat: p.supplierVat,
+    summary: p.summary,
+    rawText: text,
+  );
+}
+
+Widget _app(Widget home, {Brightness b = Brightness.light}) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('it'),
+      supportedLocales: const [Locale('it')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: buildTheme(b == Brightness.light ? Palette.light : Palette.dark, b),
+      home: home,
+    );
+
+Future<void> _shot(WidgetTester t, String name, Widget w, Size size, double dpr, {Future<void> Function()? act}) async {
+  t.view.physicalSize = size * dpr;
+  t.view.devicePixelRatio = dpr;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(w);
+  await t.pumpAndSettle();
+  if (act != null) {
+    await act();
+    await t.pumpAndSettle();
+  }
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('schermate/$name.png'));
+}
+
+const phone = Size(390, 844), pc = Size(1366, 850);
+
+void main() {
+  setUpAll(() async {
+    await _fonts();
+    final dir = await Directory.systemTemp.createTemp('scan730_screens');
+    store = await Store.inDirectory(dir);
+    await store.setPeople(const [
+      Person('Mario', 'RSSMRA80A01H501U', rel: 'dich'),
+      Person('Anna', 'BNCNNA82C41H501X', rel: 'con'),
+      Person('Luca', 'RSSLCU12M15H501Y', rel: 'fig'),
+    ]);
+    for (var i = 0; i < receipts.length; i++) {
+      await store.upsert(_doc(i));
+    }
+  });
+
+  testWidgets('telefono: documenti', (t) => _shot(t, 'telefono_1_documenti', _app(AppShell(store: store)), phone, 2));
+  testWidgets(
+      'telefono: documenti, dettaglio aperto',
+      (t) => _shot(t, 'telefono_2_documenti_dettaglio', _app(AppShell(store: store)), phone, 2,
+          act: () => t.tap(find.text('Dettaglio per rigo'))));
+  testWidgets(
+      'telefono: report',
+      (t) =>
+          _shot(t, 'telefono_3_report', _app(AppShell(store: store)), phone, 2, act: () => t.tap(find.text('Report'))));
+  testWidgets(
+      'telefono: persone',
+      (t) => _shot(t, 'telefono_4_persone', _app(AppShell(store: store)), phone, 2,
+          act: () => t.tap(find.text('Persone'))));
+  testWidgets('telefono: verifica nuovo documento', (t) {
+    final e = _doc(0)..id = 'nuovo';
+    return _shot(t, 'telefono_5_verifica', _app(VerifyPage(store: store, expense: e, isNew: true)), phone, 2);
+  });
+  testWidgets('telefono: verifica, parte bassa', (t) {
+    final e = _doc(3)..id = 'nuovo2';
+    return _shot(t, 'telefono_6_verifica_basso', _app(VerifyPage(store: store, expense: e)), phone, 2,
+        act: () => t.drag(find.byType(ListView).first, const Offset(0, -700)));
+  });
+  testWidgets('telefono: documenti, tema scuro',
+      (t) => _shot(t, 'telefono_7_scuro', _app(AppShell(store: store), b: Brightness.dark), phone, 2));
+  testWidgets(
+      'PC: documenti con verifica',
+      (t) => _shot(t, 'pc_1_documenti', _app(AppShell(store: store)), pc, 1,
+          act: () => t.tap(find.text('FARMACIA CENTRALE').first)));
+  testWidgets('PC: report',
+      (t) => _shot(t, 'pc_2_report', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Report'))));
+  testWidgets('PC: persone',
+      (t) => _shot(t, 'pc_3_persone', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Persone'))));
+}

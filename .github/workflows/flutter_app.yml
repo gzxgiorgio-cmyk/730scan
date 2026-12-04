@@ -27,6 +27,12 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Disegna le schermate (telefono e PC)
+        run: flutter test test_screens --update-goldens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schermate
+          path: flutter_app/test_screens/schermate/*.png
 
   android:
     needs: verifica

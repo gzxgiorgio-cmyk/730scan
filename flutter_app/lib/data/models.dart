@@ -14,13 +14,30 @@ const docTypes = <String, String>{
 
 String regimeOf(String cat) => (CAT_META[cat] ?? CAT_META['ND']!).regime;
 
+/// Ruoli in famiglia, come nella web app (servono al calcolo del 730).
+const relLabels = <String, String>{
+  '': 'Non indicato',
+  'dich': 'Dichiarante',
+  'con': 'Coniuge',
+  'fig': 'Figlio',
+  'alt': 'Altro familiare a carico',
+  'nc': 'Non a carico',
+};
+
 class Person {
   final String name;
   final String cf;
-  const Person(this.name, this.cf);
+  final String rel;
+  const Person(this.name, this.cf, {this.rel = ''});
 
-  Map<String, Object?> toJson() => {'name': name, 'cf': cf};
-  factory Person.fromJson(Map<String, Object?> j) => Person(j['name'] as String? ?? '', j['cf'] as String? ?? '');
+  /// Nome da mostrare: il nome se c'è, altrimenti le prime lettere del codice fiscale.
+  String get label => name.isNotEmpty ? name : (cf.length >= 6 ? '${cf.substring(0, 6)}…' : cf);
+
+  Person copyWith({String? name, String? rel}) => Person(name ?? this.name, cf, rel: rel ?? this.rel);
+
+  Map<String, Object?> toJson() => {'name': name, 'cf': cf, if (rel.isNotEmpty) 'rel': rel};
+  factory Person.fromJson(Map<String, Object?> j) =>
+      Person(j['name'] as String? ?? '', j['cf'] as String? ?? '', rel: j['rel'] as String? ?? '');
 }
 
 /// Una spesa salvata nell'archivio.
@@ -72,8 +89,14 @@ class Expense {
   /// Importo ammesso alla detrazione/deduzione, prima dei rimborsi.
   double get admitted => deductible ?? amount;
 
+  /// Quota rimborsata da mutua o fondo (tutto l'ammesso se "rimborsato per intero").
+  double get refunded => refundAll ? admitted : refund.clamp(0, admitted).toDouble();
+
   /// Quanto entra davvero nei totali del 730: ammesso meno la quota rimborsata.
-  double get net => refundAll ? 0 : (admitted - refund).clamp(0, double.infinity).toDouble();
+  double get net => (admitted - refunded).clamp(0, double.infinity).toDouble();
+
+  /// Parte del totale che non è detraibile né deducibile.
+  double get notAdmitted => (amount - admitted).clamp(0, double.infinity).toDouble();
 
   Map<String, Object?> toJson() => {
         'id': id,

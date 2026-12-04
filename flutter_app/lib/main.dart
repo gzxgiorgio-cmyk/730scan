@@ -3,7 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/store.dart';
 import 'ocr/ocr_service.dart';
-import 'ui/archive_page.dart';
+import 'ui/app_shell.dart';
+import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,26 +16,19 @@ Future<void> main() async {
 
 class Scan730App extends StatelessWidget {
   final Store store;
-  const Scan730App({super.key, required this.store});
+  final ThemeMode themeMode;
+  const Scan730App({super.key, required this.store, this.themeMode = ThemeMode.system});
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF2BB39A), brightness: Brightness.dark).copyWith(
-      surface: const Color(0xFF0A0E13),
-    );
-    return MaterialApp(
-      title: '730 Scan',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('it'),
-      supportedLocales: const [Locale('it')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorScheme: scheme,
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFF0A0E13),
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), isDense: true),
-      ),
-      home: ArchivePage(store: store),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+        title: '730 Scan',
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('it'),
+        supportedLocales: const [Locale('it')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        themeMode: themeMode,
+        theme: buildTheme(Palette.light, Brightness.light),
+        darkTheme: buildTheme(Palette.dark, Brightness.dark),
+        home: AppShell(store: store),
+      );
 }

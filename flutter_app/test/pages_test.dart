@@ -1,5 +1,5 @@
 // Le schermate si costruiscono senza errori di impaginazione, su telefono e su PC,
-// e il salvataggio passa dai controlli della web app.
+// il salvataggio passa dai controlli della web app e i codici fiscali nuovi vengono ricordati.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,8 +7,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scan730/data/models.dart';
 import 'package:scan730/data/store.dart';
-import 'package:scan730/ui/archive_page.dart';
-import 'package:scan730/ui/verify_page.dart';
+import 'package:scan730/ui/app_shell.dart';
+import 'package:scan730/ui/theme.dart';
+import 'package:scan730/ui/verify_panel.dart';
 
 const _receipt = 'FARMACIA CENTRALE\nP.IVA 01234567890\nDOCUMENTO COMMERCIALE\nTACHIPIRINA 500 10% 6,90\n'
     'TOTALE COMPLESSIVO 18,40\nImporto pagato 18,40\n12-11-2026 10:42\nC.F. RSSMRA80A01H501U';
@@ -17,21 +18,34 @@ Widget _app(Widget home) => MaterialApp(
       locale: const Locale('it'),
       supportedLocales: const [Locale('it')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: buildTheme(Palette.light, Brightness.light),
       home: home,
     );
 
-Expense _expense() => Expense(
-      id: 't1',
+Expense _expense({String id = 't1', String cf = 'RSSMRA80A01H501U'}) => Expense(
+      id: id,
       createdAt: DateTime(2026, 11, 12),
       date: '2026-11-12',
       fiscalYear: 2026,
       type: 'farmacia',
       category: 'E1',
       amount: 18.4,
-      cf: 'RSSMRA80A01H501U',
+      cf: cf,
       supplier: 'FARMACIA CENTRALE',
       rawText: _receipt,
     );
+
+void _size(WidgetTester t, Size s) {
+  t.view.physicalSize = s;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+}
+
+/// Lascia girare l'I/O reale su disco (salvataggi) dentro i test dei widget.
+Future<void> _io(WidgetTester t) async {
+  await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+  await t.pumpAndSettle();
+}
 
 void main() {
   late Store store;
@@ -39,46 +53,68 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('scan730');
     store = await Store.inDirectory(dir);
     await store.setPeople(const [Person('Mario Rossi', 'RSSMRA80A01H501U')]);
+    await store.upsert(_expense(id: 'a1'));
   });
 
-  for (final size in const [Size(400, 900), Size(1400, 900)]) {
-    testWidgets('verifica dei dati ${size.width.toInt()}px', (tester) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(_app(VerifyPage(store: store, expense: _expense(), isNew: true)));
-      await tester.pumpAndSettle();
-      for (final label in ['Non detraibile (€)', 'Rimborsato per intero', 'Rileggi importi', 'Note']) {
-        await tester.scrollUntilVisible(find.text(label), 200, scrollable: find.byType(Scrollable).first);
-        expect(find.text(label), findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
+  for (final s in const [Size(360, 740), Size(1366, 850), Size(1000, 700)]) {
+    testWidgets('struttura e schermate a ${s.width.toInt()}px', (t) async {
+      _size(t, s);
+      await t.pumpWidget(_app(AppShell(store: store)));
+      await t.pumpAndSettle();
+      expect(find.text('FARMACIA CENTRALE'), findsWidgets);
+      await t.tap(find.text('Report').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Persone').first);
+      await t.pumpAndSettle();
+      expect(find.text('Mario Rossi'), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
   }
 
-  testWidgets('il rimborso non può superare l’importo ammesso', (tester) async {
-    tester.view.physicalSize = const Size(1400, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(_app(VerifyPage(store: store, expense: _expense())));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Rimborso mutua o fondo (€)'), '20,00');
-    await tester.tap(find.text('Salva'));
-    await tester.pump();
+  for (final s in const [Size(360, 740), Size(900, 800)]) {
+    testWidgets('verifica a ${s.width.toInt()}px', (t) async {
+      _size(t, s);
+      await t.pumpWidget(_app(VerifyPage(store: store, expense: _expense(id: 'n1'), isNew: true)));
+      await t.pumpAndSettle();
+      for (final label in ['Importo ammesso', 'Rimborsato per intero', 'Rigo del 730', 'Fornitore della prestazione']) {
+        await t.scrollUntilVisible(find.text(label), 200, scrollable: find.byType(Scrollable).first);
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text('Non detraibile'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('il rimborso non può superare l’importo ammesso', (t) async {
+    _size(t, const Size(900, 900));
+    await t.pumpWidget(_app(VerifyPage(store: store, expense: _expense(id: 'n2'))));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, '0,00'), '20,00');
+    await t.tap(find.text('Salva'));
+    await t.pump();
     expect(find.textContaining('non può superare'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Rimborso mutua o fondo (€)'), '8,40');
-    await tester.tap(find.text('Salva'));
-    // il salvataggio scrive davvero su disco: si lascia girare l'I/O reale
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-    await tester.pumpAndSettle();
-    expect(store.expenses.single.net, closeTo(10.0, 0.001));
+    await t.enterText(find.widgetWithText(TextField, '20,00'), '8,40');
+    await t.tap(find.text('Salva'));
+    await _io(t);
+    expect(store.expenses.firstWhere((e) => e.id == 'n2').net, closeTo(10.0, 0.001));
   });
 
-  testWidgets('archivio con un documento', (tester) async {
-    await tester.runAsync(() => store.upsert(_expense()));
-    await tester.pumpWidget(_app(ArchivePage(store: store)));
-    await tester.pumpAndSettle();
-    expect(find.text('FARMACIA CENTRALE'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+  testWidgets('un codice fiscale nuovo viene ricordato', (t) async {
+    _size(t, const Size(900, 1000));
+    await t.pumpWidget(_app(VerifyPage(store: store, expense: _expense(id: 'n3', cf: ''), isNew: true)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Altro…'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Codice fiscale'), 'BNCNNA82C41H501X');
+    await t.pumpAndSettle();
+    expect(find.text('valido'), findsOneWidget);
+    await t.tap(find.text('Salva'));
+    await _io(t);
+    expect(find.text('Nuova persona'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Nome'), 'Anna');
+    await t.tap(find.text('Salva').last);
+    await _io(t);
+    expect(store.personByCf('BNCNNA82C41H501X')?.name, 'Anna');
+    expect(store.expenses.firstWhere((e) => e.id == 'n3').cf, 'BNCNNA82C41H501X');
   });
 }

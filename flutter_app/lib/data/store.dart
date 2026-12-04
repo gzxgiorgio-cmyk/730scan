@@ -86,6 +86,29 @@ class Store extends ChangeNotifier {
     await _save();
   }
 
+  /// Aggiunge o aggiorna una persona (chiave: codice fiscale).
+  Future<void> savePerson(Person p) async {
+    final i = people.indexWhere((x) => x.cf == p.cf);
+    if (i >= 0) {
+      people[i] = p;
+    } else {
+      people.add(p);
+    }
+    await _save();
+  }
+
+  Future<void> removePerson(String cf) async {
+    people.removeWhere((x) => x.cf == cf);
+    await _save();
+  }
+
+  Person? personByCf(String cf) {
+    for (final p in people) {
+      if (p.cf == cf) return p;
+    }
+    return null;
+  }
+
   Future<void> setPeople(List<Person> list) async {
     people
       ..clear()
@@ -101,12 +124,7 @@ class Store extends ChangeNotifier {
     return dest;
   }
 
-  String personName(String cf) {
-    for (final p in people) {
-      if (p.cf == cf) return p.name;
-    }
-    return '';
-  }
+  String personName(String cf) => personByCf(cf)?.label ?? '';
 
   List<int> get years {
     final s = expenses.map((e) => e.fiscalYear).toSet()..add(DateTime.now().year);
