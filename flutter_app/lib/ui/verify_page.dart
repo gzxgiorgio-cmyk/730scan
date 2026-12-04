@@ -283,6 +283,7 @@ class _VerifyPageState extends State<VerifyPage> {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: DropdownButtonFormField<int>(
+            isExpanded: true,
             initialValue: fiscalYear,
             decoration: const InputDecoration(
                 labelText: 'Anno di competenza',
@@ -376,6 +377,7 @@ class _VerifyPageState extends State<VerifyPage> {
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: docTypes.containsKey(type) ? type : 'altro',
             decoration: const InputDecoration(labelText: 'Tipologia'),
             items: [for (final t in docTypes.entries) DropdownMenuItem(value: t.key, child: Text(t.value))],
