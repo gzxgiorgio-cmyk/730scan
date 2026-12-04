@@ -33,6 +33,13 @@ jobs:
         with:
           name: schermate
           path: flutter_app/test_screens/schermate/*.png
+      - name: Copia le schermate nel ramo "anteprime" (si vedono anche da GitHub)
+        working-directory: flutter_app/test_screens/schermate
+        run: |
+          git init -q -b anteprime
+          git add *.png
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -q -m "Schermate di ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" anteprime
 
   android:
     needs: verifica
