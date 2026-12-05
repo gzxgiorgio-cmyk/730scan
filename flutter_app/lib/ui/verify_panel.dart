@@ -449,8 +449,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
       _block('Importi', [
         _two(_labeled('Totale', _num(amount)), _labeled('Importo ammesso', _num(admitted, hint: '= totale'))),
         Row(children: [
-          Text('Non detraibile', style: TextStyle(color: p.muted)),
-          const Spacer(),
+          Expanded(child: Text('Non detraibile', style: TextStyle(color: p.muted))),
           Money(notAdm, size: 14, color: notAdm > 0 ? p.ink : p.muted),
         ]),
         Divider(height: 1, color: p.line),
