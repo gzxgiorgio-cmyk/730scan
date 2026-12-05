@@ -126,6 +126,13 @@ void main() {
     _size(t, const Size(360, 740));
     t.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final prev = FlutterError.onError;
+    FlutterError.onError = (d) {
+      // ignore: avoid_print
+      print('DETTAGLIO ${d.toString().split('\n').where((l) => l.contains('verify_panel') || l.contains('widgets.dart') || l.contains('Row') || l.contains('relevant')).take(12).join('\n')}');
+      prev?.call(d);
+    };
+    addTearDown(() => FlutterError.onError = prev);
     await t.pumpWidget(_app(VerifyPage(store: store, expense: _expense(id: 'n4'), isNew: true)));
     await t.pumpAndSettle();
     final field = t.getSize(find.widgetWithText(TextField, '12/11/2026'));
