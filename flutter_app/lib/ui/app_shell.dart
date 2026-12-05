@@ -364,7 +364,12 @@ class _AppShellState extends State<AppShell> {
             child: Row(children: [
               Icon(icon, size: 20, color: on ? p.primary : p.muted),
               const SizedBox(width: 10),
-              Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: on ? p.primary : p.ink)),
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: on ? p.primary : p.ink)),
+              ),
             ]),
           ),
         ),
