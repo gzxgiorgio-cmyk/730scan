@@ -93,8 +93,7 @@ class OcrService {
 
 /// Decodifica con il decoder nativo di Flutter (che applica l'orientamento EXIF della fotocamera)
 /// e riduce le foto molto grandi: oltre 3200 pixel di lato non si guadagna precisione.
-Future<RgbaImage> decodeImage(Uint8List bytes) async {
-  const maxSide = 3200;
+Future<RgbaImage> decodeImage(Uint8List bytes, {int maxSide = 3200}) async {
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   final desc = await ui.ImageDescriptor.encoded(buffer);
   var w = desc.width, h = desc.height;

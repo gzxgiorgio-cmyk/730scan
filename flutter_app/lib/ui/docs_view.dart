@@ -55,9 +55,11 @@ class _DocsViewState extends State<DocsView> {
       final y = e.date.length >= 4 ? e.date.substring(0, 4) : '';
       groups.putIfAbsent(m >= 1 ? '${_months[m - 1]} $y' : 'Senza data', () => []).add(e);
     }
+    final reminder = widget.store.backupReminder;
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       children: [
+        if (reminder != null) ...[Notice(reminder), const SizedBox(height: 10)],
         Paper(
           child: InkWell(
             onTap: () => setState(() => detail = !detail),

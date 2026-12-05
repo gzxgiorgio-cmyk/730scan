@@ -80,10 +80,9 @@ class _AppShellState extends State<AppShell> {
     String? path;
     try {
       if (src == 'file') {
-        final files = await FilePicker.pickFiles(
+        final f = await FilePicker.pickFile(
             type: FileType.custom, allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic']);
-        if (files.isNotEmpty) {
-          final f = files.first;
+        if (f != null) {
           path = f.path;
           if (path == null) {
             // Android: il file arriva come contenuto, lo si copia in una cartella temporanea

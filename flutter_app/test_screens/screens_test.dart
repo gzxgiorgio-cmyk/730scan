@@ -158,6 +158,7 @@ void main() {
       's-acom': '0.8',
       's-rate': '2022 20000 50',
     }));
+    await store.markBackup();
   });
 
   testWidgets('telefono: documenti', (t) => _shot(t, 'telefono_1_documenti', _app(AppShell(store: store)), phone, 2));
@@ -250,4 +251,11 @@ void main() {
           }));
   testWidgets('PC: calcolo 730',
       (t) => _shot(t, 'pc_4_calcolo', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Calcolo 730'))));
+  testWidgets(
+      'telefono: report, esportazione e precompilato',
+      (t) => _shot(t, 'telefono_3b_report_strumenti', _app(AppShell(store: store)), phone, 2, act: () async {
+            await t.tap(find.text('Report'));
+            await t.pumpAndSettle();
+            await t.drag(find.byType(ListView).first, const Offset(0, -4000));
+          }));
 }

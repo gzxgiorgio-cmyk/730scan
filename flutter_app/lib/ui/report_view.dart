@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/report.dart';
 import '../data/store.dart';
+import '../core/parse/rules.g.dart' show CAT_META;
+import 'report_tools.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -19,12 +21,14 @@ class ReportView extends StatefulWidget {
 
 class _ReportViewState extends State<ReportView> {
   String? cf; // null = tutte le persone
+  String? cat; // null = tutti i righi
+  bool total = false; // importi: ammessi (false) o totale speso (true)
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final store = widget.store;
-    final r = YearReport(store.expenses, year: widget.year, cf: cf);
+    final r = YearReport(store.expenses, year: widget.year, cf: cf, cat: cat, total: total);
     final summary = Paper(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Kicker('Spese ${widget.year}${cf == null ? '' : ' · ${store.personName(cf!)}'}', color: p.primary),
@@ -104,6 +108,10 @@ class _ReportViewState extends State<ReportView> {
           ),
         ),
     ];
+    final cats = [
+      for (final k in CAT_META.keys)
+        if (store.expenses.any((e) => e.fiscalYear == widget.year && e.category == k)) k
+    ];
     final filter = CardBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Report', style: TextStyle(fontFamily: fontHead, fontSize: 22, fontWeight: FontWeight.w600, color: p.ink)),
@@ -114,8 +122,39 @@ class _ReportViewState extends State<ReportView> {
           selected: cf,
           onPick: (v) => setState(() => cf = v),
         ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.end, children: [
+          SizedBox(
+            width: 280,
+            child: DropdownButtonFormField<String?>(
+              initialValue: cats.contains(cat) ? cat : null,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Rigo del 730'),
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('Tutti i righi')),
+                for (final k in cats)
+                  DropdownMenuItem<String?>(
+                      value: k, child: Text('${shortCat(k)} · ${catName(k)}', overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: (v) => setState(() => cat = v),
+            ),
+          ),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            const FieldLabel('Importi'),
+            PickChips<bool>(
+              items: const [(false, 'Ammessi'), (true, 'Totale speso')],
+              selected: total,
+              onPick: (v) => setState(() => total = v),
+            ),
+          ]),
+        ]),
       ]),
     );
+    final tools = [
+      ExportCard(store: store, year: widget.year, cf: cf, cat: cat, total: total),
+      const SizedBox(height: 12),
+      TsCheckCard(store: store, year: widget.year),
+    ];
     if (widget.wide) {
       return ListView(padding: const EdgeInsets.all(16), children: [
         filter,
@@ -131,6 +170,8 @@ class _ReportViewState extends State<ReportView> {
                     style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: p.ink)),
               ),
               ...matrix,
+              const SizedBox(height: 4),
+              ...tools,
             ]),
           ),
         ]),
@@ -146,6 +187,8 @@ class _ReportViewState extends State<ReportView> {
             Text('Persona × rigo del 730', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: p.ink)),
       ),
       ...matrix,
+      const SizedBox(height: 4),
+      ...tools,
     ]);
   }
 }

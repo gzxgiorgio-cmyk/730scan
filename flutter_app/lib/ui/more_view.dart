@@ -95,7 +95,10 @@ class _MoreViewState extends State<MoreView> {
       final name = '730scan_backup_${pass.isNotEmpty ? 'cifrato_' : ''}$stamp.json';
       if (mounted) setState(() => busy = 'Scegli dove salvarlo…');
       final uri = await FilePicker.saveFile(fileName: name, bytes: bytes, mimeType: 'application/json');
-      if (uri != null) _say(pass.isNotEmpty ? 'Backup cifrato salvato' : 'Backup salvato');
+      if (uri != null) {
+        await store.markBackup();
+        _say(pass.isNotEmpty ? 'Backup cifrato salvato' : 'Backup salvato');
+      }
     } catch (e) {
       _say('Backup non riuscito: $e');
     } finally {
@@ -104,11 +107,11 @@ class _MoreViewState extends State<MoreView> {
   }
 
   Future<void> _import() async {
-    final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['json']);
-    if (files.isEmpty) return;
+    final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['json']);
+    if (picked == null) return;
     setState(() => busy = 'Leggo il backup…');
     try {
-      final text = utf8.decode(await files.first.readAsBytes(), allowMalformed: true);
+      final text = utf8.decode(await picked.readAsBytes(), allowMalformed: true);
       String? pass;
       BackupContent? c;
       var wrong = false;
@@ -194,6 +197,57 @@ class _MoreViewState extends State<MoreView> {
             selected: store.look,
             onPick: store.setLook,
           ),
+          const SizedBox(height: 12),
+          const FieldLabel('Colore principale'),
+          Wrap(spacing: 10, runSpacing: 8, children: [
+            for (final en in Palette.accents.entries)
+              Tooltip(
+                message: en.value.$3,
+                child: Semantics(
+                  button: true,
+                  selected: store.accent == en.key,
+                  label: en.value.$3,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => store.setAccent(en.key),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Theme.of(context).brightness == Brightness.dark ? en.value.$2.$1 : en.value.$1.$1,
+                        border: Border.all(
+                            color: store.accent == en.key ? p.ink : p.line, width: store.accent == en.key ? 3 : 1),
+                      ),
+                      child: store.accent == en.key
+                          ? Icon(Icons.check,
+                              size: 20,
+                              color: Theme.of(context).brightness == Brightness.dark ? en.value.$2.$2 : en.value.$1.$2)
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          const FieldLabel('Dimensione del testo'),
+          PickChips<String>(
+            items: const [('m', 'Normale'), ('l', 'Grande'), ('xl', 'Molto grande')],
+            selected: store.textSize,
+            onPick: store.setTextSize,
+          ),
+          if (store.look != 'auto' || store.accent != 'teal' || store.textSize != 'm')
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () async {
+                  await store.setLook('auto');
+                  await store.setAccent('teal');
+                  await store.setTextSize('m');
+                },
+                child: const Text('Ripristina l’aspetto originale'),
+              ),
+            ),
         ]),
       ),
       const SizedBox(height: 12),
@@ -240,7 +294,8 @@ class _MoreViewState extends State<MoreView> {
         ]),
       ),
       const SizedBox(height: 12),
-      const Notice('In arrivo nei prossimi passi: calcolo del 730, export PDF e CSV.'),
+      Text('Calcolo 730, esportazione PDF e CSV e controllo con il precompilato sono nelle schede Calcolo e Report.',
+          style: TextStyle(color: p.muted, fontSize: 12.5)),
     ]);
   }
 }

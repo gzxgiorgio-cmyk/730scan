@@ -58,6 +58,43 @@ class Palette extends ThemeExtension<Palette> {
     tint: Color(0xFF15262B),
   );
 
+  /// Stessa tavolozza con un altro colore principale (e la tinta di sfondo che ne deriva).
+  Palette withPrimary(Color primary, Color onPrimary) => Palette(
+        bg: bg,
+        surface: surface,
+        raise: raise,
+        ink: ink,
+        muted: muted,
+        line: line,
+        primary: primary,
+        onPrimary: onPrimary,
+        accent: accent,
+        ok: ok,
+        bad: bad,
+        warnBg: warnBg,
+        badBg: badBg,
+        ded: ded,
+        tint: Color.lerp(surface, primary, 0.14)!,
+      );
+
+  /// Colori principali della web app: chiave → (chiaro, scuro), con il colore del testo sopra.
+  static const accents = <String, ((Color, Color), (Color, Color), String)>{
+    'teal': ((Color(0xFF0A7A6C), Color(0xFFFFFFFF)), (Color(0xFF2ED3BD), Color(0xFF04201B)), 'Verde acqua'),
+    'blue': ((Color(0xFF1F67B8), Color(0xFFFFFFFF)), (Color(0xFF6AAEEA), Color(0xFF06223B)), 'Azzurro'),
+    'green': ((Color(0xFF2F7A4A), Color(0xFFFFFFFF)), (Color(0xFF8CC59A), Color(0xFF0C2314)), 'Salvia'),
+    'violet': ((Color(0xFF6B50B8), Color(0xFFFFFFFF)), (Color(0xFFB4A3E8), Color(0xFF1C1238)), 'Lavanda'),
+    'rose': ((Color(0xFFB84A36), Color(0xFFFFFFFF)), (Color(0xFFF09A8A), Color(0xFF3A1209)), 'Corallo'),
+  };
+
+  /// Tavolozza chiara o scura con il colore principale scelto.
+  static Palette of(Brightness b, String accent) {
+    final base = b == Brightness.dark ? dark : light;
+    final a = accents[accent];
+    if (a == null || accent == 'teal') return base;
+    final c = b == Brightness.dark ? a.$2 : a.$1;
+    return base.withPrimary(c.$1, c.$2);
+  }
+
   @override
   Palette copyWith() => this;
 

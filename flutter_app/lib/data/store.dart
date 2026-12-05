@@ -29,8 +29,15 @@ class Store extends ChangeNotifier {
   /// Dati del calcolo del 730 per anno d'imposta (redditi, aliquote, rate, CU).
   final Map<String, CalcProfile> profiles = {};
 
+  /// Ultimo backup salvato (millisecondi dal 1970), 0 se mai.
+  int lastBackup = 0;
+
   /// Aspetto: 'auto' (come il sistema), 'light' o 'dark'.
   String look = 'auto';
+
+  /// Colore principale (teal, blue, green, violet, rose) e dimensione del testo (m, l, xl).
+  String accent = 'teal';
+  String textSize = 'm';
 
   Store._(this.dir, [this._memory = false]);
 
@@ -73,6 +80,10 @@ class Store extends ChangeNotifier {
       }
       final lk = j['look'];
       if (lk is String) look = lk;
+      if (j['accent'] is String) accent = j['accent'] as String;
+      if (j['textSize'] is String) textSize = j['textSize'] as String;
+      final lb = j['lastBackup'];
+      if (lb is int) lastBackup = lb;
     } catch (e) {
       // file danneggiato: lo si mette da parte invece di perderlo
       await _file.rename(
@@ -94,6 +105,9 @@ class Store extends ChangeNotifier {
         'people': people.map((p) => p.toJson()).toList(),
         'profiles': profiles.values.map((p) => p.toJson()).toList(),
         'look': look,
+        'lastBackup': lastBackup,
+        'accent': accent,
+        'textSize': textSize,
       }),
     );
     await tmp.rename(_file.path); // scrittura atomica
@@ -118,6 +132,29 @@ class Store extends ChangeNotifier {
         await File(f).delete();
       } catch (_) {}
     }
+    await _save();
+  }
+
+  Future<void> markBackup() async {
+    lastBackup = DateTime.now().millisecondsSinceEpoch;
+    await _save();
+  }
+
+  /// Avviso se non si fa un backup da più di 14 giorni (null se non serve).
+  String? get backupReminder {
+    if (expenses.isEmpty) return null;
+    if (lastBackup == 0) return 'Non hai ancora fatto un backup: salvalo da Altro → Salva backup.';
+    final days = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(lastBackup)).inDays;
+    return days > 14 ? 'Ultimo backup $days giorni fa: salvane uno nuovo da Altro → Salva backup.' : null;
+  }
+
+  Future<void> setAccent(String v) async {
+    accent = v;
+    await _save();
+  }
+
+  Future<void> setTextSize(String v) async {
+    textSize = v;
     await _save();
   }
 

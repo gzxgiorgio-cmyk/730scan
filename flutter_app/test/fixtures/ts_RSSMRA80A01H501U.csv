@@ -1,0 +1,11 @@
+﻿Data emissione;Data pagamento;Numero documento;Tipo soggetto;Denominazione;Partita IVA;Tipo spesa;Importo;Detraibile;Totale;Detraibilità
+09-01-2026;09-01-2026;0042;FARMACIA;FARMACIA CENTRALE VIA ROMA 1;01234567890;;;;18,40;SI
+;;;;;;FC - descrizione;18,40;SI;;
+05-03-2026;06-03-2026;112;STUDIO;Studio Dentistico Bianchi;05555555555;;;;322,00;SI
+;;;;;;SR - descrizione;322,00;SI;;
+14-09-2026;14-09-2026;7;OTTICA;OTTICA VISION SRL;05555555556;;;;450,00;SI
+;;;;;;AD - descrizione;450,00;SI;;
+20-10-2026;20-10-2026;8;FARMACIA;PARAFARMACIA LUNA;01234567891;;;;12,00;NO
+;;;;;;AA - descrizione;12,00;NO;;
+30-12-2025;02-01-2026;9;MEDICO;DOTT. ROSSI;01234567892;;;;80,00;SI
+;;;;;;SR - descrizione;80,00;SI;;

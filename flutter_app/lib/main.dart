@@ -36,8 +36,22 @@ class Scan730App extends StatelessWidget {
         supportedLocales: const [Locale('it')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         themeMode: mode,
-        theme: buildTheme(Palette.light, Brightness.light),
-        darkTheme: buildTheme(Palette.dark, Brightness.dark),
+        theme: buildTheme(Palette.of(Brightness.light, store.accent), Brightness.light),
+        darkTheme: buildTheme(Palette.of(Brightness.dark, store.accent), Brightness.dark),
+        // dimensione del testo scelta nell'app, oltre a quella del sistema
+        builder: (context, child) {
+          final f = switch (store.textSize) {
+            'l' => 18 / 16,
+            'xl' => 20 / 16,
+            _ => 1.0,
+          };
+          if (f == 1.0) return child!;
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(16) / 16 * f)),
+            child: child!,
+          );
+        },
         home: AppShell(store: store),
       );
 }

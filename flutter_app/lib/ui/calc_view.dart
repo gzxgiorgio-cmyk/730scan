@@ -96,14 +96,14 @@ class _CalcViewState extends State<CalcView> {
   // ------------------------------------------------------------------ CU
 
   Future<void> _loadCu() async {
-    final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['pdf']);
-    if (files.isEmpty) return;
+    final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
+    if (picked == null) return;
     setState(() {
       readingCu = true;
       cuMsg = '';
     });
     try {
-      final f = files.first;
+      final f = picked;
       final bytes = f.path != null ? await File(f.path!).readAsBytes() : await f.readAsBytes();
       final cu = parseCU(await pdfCuItems(bytes));
       if (cu == null) {

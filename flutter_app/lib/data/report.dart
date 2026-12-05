@@ -20,8 +20,12 @@ class YearReport {
   final Map<String, Map<String, Tally>> byPerson = {}; // cf → rigo → netto
   double detTotal = 0, dedTotal = 0, spent = 0, notAdmitted = 0, refunded = 0, toClassify = 0, refundedDet = 0;
 
-  YearReport(Iterable<Expense> all, {required int year, String? cf})
-      : docs = all.where((e) => e.fiscalYear == year && (cf == null || e.cf == cf)).toList() {
+  /// [cat]: solo un rigo; [total]: somma il totale speso invece dell'importo ammesso (netto dei rimborsi).
+  YearReport(Iterable<Expense> all, {required int year, String? cf, String? cat, bool total = false})
+      : docs = all
+            .where((e) => e.fiscalYear == year && (cf == null || e.cf == cf) && (cat == null || e.category == cat))
+            .toList() {
+    double v(Expense e) => total ? e.amount : e.net;
     for (final e in docs) {
       spent += e.amount;
       notAdmitted += e.notAdmitted;
@@ -32,14 +36,14 @@ class YearReport {
         continue;
       }
       final m = reg == 'det' ? det : ded;
-      m.putIfAbsent(e.category, Tally.new).add(e.net);
+      m.putIfAbsent(e.category, Tally.new).add(v(e));
       if (reg == 'det') {
-        detTotal += e.net;
+        detTotal += v(e);
         refundedDet += e.refunded;
       } else {
-        dedTotal += e.net;
+        dedTotal += v(e);
       }
-      byPerson.putIfAbsent(e.cf, () => {}).putIfAbsent(e.category, Tally.new).add(e.net);
+      byPerson.putIfAbsent(e.cf, () => {}).putIfAbsent(e.category, Tally.new).add(v(e));
     }
   }
 
