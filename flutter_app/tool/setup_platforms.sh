@@ -35,6 +35,31 @@ subprojects {
 }
 EOF
 fi
+# Firma dell'APK con una chiave fissa (android/app/upload.p12, messa dalla compilazione su GitHub dal segreto
+# ANDROID_KEYSTORE): così ogni nuova versione si installa sopra la precedente senza perdere i dati.
+# Senza il file si firma con la chiave di debug, come prima.
+if ! grep -q '"upload"' "$GRADLE" && [[ "$GRADLE" == *.kts ]]; then
+  "$(command -v python || command -v python3)" - "$GRADLE" <<'PYEOF'
+import sys
+p = sys.argv[1]; s = open(p).read()
+cfg = """    signingConfigs {
+        create("upload") {
+            storeFile = file("upload.p12")
+            storePassword = "scan730-firma"
+            keyAlias = "scan730"
+            keyPassword = "scan730-firma"
+            storeType = "pkcs12"
+        }
+    }
+
+    buildTypes {"""
+assert s.count("    buildTypes {") == 1 and s.count('signingConfig = signingConfigs.getByName("debug")') == 1
+s = s.replace("    buildTypes {", cfg, 1)
+s = s.replace('signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName(if (file("upload.p12").exists()) "upload" else "debug")', 1)
+open(p, 'w').write(s)
+PYEOF
+fi
 sed -i.bak 's/android:label="scan730"/android:label="730 Scan"/' android/app/src/main/AndroidManifest.xml && rm -f android/app/src/main/AndroidManifest.xml.bak
 
 # 3) Linux e Windows: la libreria nativa scaricata dalle release ufficiali e copiata accanto al programma
