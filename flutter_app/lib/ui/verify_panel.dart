@@ -9,6 +9,7 @@ import '../core/parse/rules.g.dart';
 import '../data/models.dart';
 import '../data/report.dart';
 import '../data/store.dart';
+import '../core/ocr/raster.dart';
 import '../ocr/ocr_service.dart';
 import 'format.dart';
 import 'theme.dart';
@@ -155,6 +156,36 @@ class _VerifyPanelState extends State<VerifyPanel> {
       posText = out.text;
       posAmount = pos.amount;
       _reread(note: 'Scontrino POS aggiunto: ${euro(pos.amount)} €.');
+    } catch (err) {
+      setState(() => message = 'Lettura non riuscita: $err');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  /// Scontrino POS pinzato capovolto o di lato nella stessa foto: si rilegge la foto girata.
+  Future<void> _findPos() async {
+    final f = e.imageFile;
+    if (f == null) return;
+    setState(() {
+      busy = true;
+      message = 'Cerco lo scontrino del POS nella foto…';
+    });
+    try {
+      final img = await decodeImage(await File(f).readAsBytes());
+      for (final (k, how) in const [(2, 'capovolto'), (1, 'di lato'), (3, 'di lato')]) {
+        if (!mounted) return;
+        setState(() => message = 'Cerco lo scontrino del POS $how…');
+        final out = await OcrService.instance.readImage(rotate90(img, k));
+        final pos = parsePos(out.text);
+        if (pos != null) {
+          posText = out.text;
+          posAmount = pos.amount;
+          _reread(note: 'Scontrino POS trovato $how nella foto: ${euro(pos.amount)} €.');
+          return;
+        }
+      }
+      setState(() => message = 'Nella foto non trovo uno scontrino del POS. Puoi allegarne una foto a parte.');
     } catch (err) {
       setState(() => message = 'Lettura non riuscita: $err');
     } finally {
@@ -587,14 +618,19 @@ class _VerifyPanelState extends State<VerifyPanel> {
             ),
           ])
         else if (e.rawText.isNotEmpty)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+          Wrap(spacing: 4, children: [
+            TextButton.icon(
               onPressed: busy ? null : _addPos,
               icon: const Icon(Icons.credit_card, size: 18),
               label: const Text('Allega lo scontrino del POS'),
             ),
-          ),
+            if (e.imageFile != null)
+              TextButton.icon(
+                onPressed: busy ? null : _findPos,
+                icon: const Icon(Icons.screen_rotation_alt, size: 18),
+                label: const Text('Cerca il POS capovolto o di lato'),
+              ),
+          ]),
       ]),
     ];
   }

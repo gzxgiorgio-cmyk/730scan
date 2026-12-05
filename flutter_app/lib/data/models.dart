@@ -28,16 +28,38 @@ class Person {
   final String name;
   final String cf;
   final String rel;
-  const Person(this.name, this.cf, {this.rel = ''});
+
+  /// Data di nascita (aaaa-mm-gg) se diversa da quella ricavata dal codice fiscale.
+  final String birth;
+
+  /// Disabilità accertata (art. 3 L. 104/92): conta per figli, coniuge e ascendenti a carico.
+  final bool dis;
+
+  /// Figli: 100 (a carico del dichiarante) o 50 (detrazione condivisa con l'altro genitore).
+  final int quota;
+  const Person(this.name, this.cf, {this.rel = '', this.birth = '', this.dis = false, this.quota = 100});
 
   /// Nome da mostrare: il nome se c'è, altrimenti le prime lettere del codice fiscale.
   String get label => name.isNotEmpty ? name : (cf.length >= 6 ? '${cf.substring(0, 6)}…' : cf);
 
-  Person copyWith({String? name, String? rel}) => Person(name ?? this.name, cf, rel: rel ?? this.rel);
+  Person copyWith({String? name, String? rel, String? birth, bool? dis, int? quota}) => Person(name ?? this.name, cf,
+      rel: rel ?? this.rel, birth: birth ?? this.birth, dis: dis ?? this.dis, quota: quota ?? this.quota);
 
-  Map<String, Object?> toJson() => {'name': name, 'cf': cf, if (rel.isNotEmpty) 'rel': rel};
-  factory Person.fromJson(Map<String, Object?> j) =>
-      Person(j['name'] as String? ?? '', j['cf'] as String? ?? '', rel: j['rel'] as String? ?? '');
+  Map<String, Object?> toJson() => {
+        'name': name,
+        'cf': cf,
+        if (rel.isNotEmpty) 'rel': rel,
+        if (birth.isNotEmpty) 'birth': birth,
+        if (dis) 'dis': true,
+        if (quota == 50) 'quota': 50,
+      };
+  factory Person.fromJson(Map<String, Object?> j) => Person(j['name'] as String? ?? '', j['cf'] as String? ?? '',
+      rel: j['rel'] as String? ?? '',
+      birth: j['birth'] is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(j['birth'] as String)
+          ? j['birth'] as String
+          : '',
+      dis: j['dis'] == true,
+      quota: j['quota'] == 50 || j['quota'] == '50' ? 50 : 100);
 }
 
 /// Una spesa salvata nell'archivio.

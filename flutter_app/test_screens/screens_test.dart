@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:scan730/core/parse/analyze.dart';
 import 'package:scan730/core/parse/receipt_parser.dart';
 import 'package:scan730/data/models.dart';
+import 'package:scan730/data/calc.dart';
 import 'package:scan730/data/store.dart';
 import 'package:scan730/ui/app_shell.dart';
 import 'package:scan730/ui/theme.dart';
@@ -150,6 +151,14 @@ void main() {
     for (var i = 0; i < receipts.length; i++) {
       await store.upsert(_doc(i));
     }
+    await store.saveProfile(CalcProfile('2026', {
+      ...calcDefaults,
+      's-income': '32000',
+      's-rit': '5400',
+      's-areg': '1.73',
+      's-acom': '0.8',
+      's-rate': '2022 20000 50',
+    }));
   });
 
   testWidgets('telefono: documenti', (t) => _shot(t, 'telefono_1_documenti', _app(AppShell(store: store)), phone, 2));
@@ -222,4 +231,24 @@ void main() {
       (t) => _shot(t, 'pc_2_report', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Report'))));
   testWidgets('PC: persone',
       (t) => _shot(t, 'pc_3_persone', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Persone'))));
+  testWidgets(
+      'telefono: calcolo 730',
+      (t) => _shot(t, 'telefono_9_calcolo', _app(AppShell(store: store)), phone, 2,
+          act: () => t.tap(find.text('Calcolo'))));
+  testWidgets(
+      'telefono: calcolo 730, grafico',
+      (t) => _shot(t, 'telefono_9b_calcolo_grafico', _app(AppShell(store: store)), phone, 2, act: () async {
+            await t.tap(find.text('Calcolo'));
+            await t.pumpAndSettle();
+            await t.drag(find.byType(ListView).first, const Offset(0, -560));
+          }));
+  testWidgets(
+      'telefono: calcolo 730, dati',
+      (t) => _shot(t, 'telefono_9c_calcolo_dati', _app(AppShell(store: store)), phone, 2, act: () async {
+            await t.tap(find.text('Calcolo'));
+            await t.pumpAndSettle();
+            await t.drag(find.byType(ListView).first, const Offset(0, -2600));
+          }));
+  testWidgets('PC: calcolo 730',
+      (t) => _shot(t, 'pc_4_calcolo', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Calcolo 730'))));
 }

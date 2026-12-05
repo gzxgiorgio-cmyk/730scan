@@ -4,6 +4,8 @@ import '../data/models.dart';
 import '../data/report.dart';
 import '../data/store.dart';
 import 'format.dart';
+import '../core/calc/sim730.dart' show cfBirth, personBirth;
+import 'calc_view.dart' show figlioSpiegazione;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -11,7 +13,8 @@ import 'widgets.dart';
 /// Entrano anche da sole quando salvi un documento con un codice fiscale nuovo.
 class PeopleView extends StatefulWidget {
   final Store store;
-  const PeopleView({super.key, required this.store});
+  final int? year;
+  const PeopleView({super.key, required this.store, this.year});
 
   @override
   State<PeopleView> createState() => _PeopleViewState();
@@ -48,24 +51,55 @@ class _PeopleViewState extends State<PeopleView> {
   }
 
   Future<void> _edit(Person x) async {
+    final year = widget.year ?? store.years.first;
     final n = TextEditingController(text: x.name);
     var rel = x.rel;
+    var dis = x.dis;
+    var quota = x.quota;
+    final b0 = personBirth(x.cf, x.birth, year);
+    final birth = TextEditingController(
+        text: b0 == null ? '' : '${b0.d.toString().padLeft(2, '0')}/${b0.m.toString().padLeft(2, '0')}/${b0.y}');
     final res = await showDialog<String>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
           title: Text(x.cf, style: const TextStyle(fontFamily: fontMono, fontSize: 18)),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: n, decoration: const InputDecoration(labelText: 'Nome')),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: relLabels.containsKey(rel) ? rel : '',
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Ruolo in famiglia'),
-              items: [for (final r in relLabels.entries) DropdownMenuItem(value: r.key, child: Text(r.value))],
-              onChanged: (v) => set(() => rel = v ?? ''),
-            ),
-          ]),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextField(controller: n, decoration: const InputDecoration(labelText: 'Nome')),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: relLabels.containsKey(rel) ? rel : '',
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Ruolo nella dichiarazione'),
+                items: [for (final r in relLabels.entries) DropdownMenuItem(value: r.key, child: Text(r.value))],
+                onChanged: (v) => set(() => rel = v ?? ''),
+              ),
+              if (rel == 'fig' || rel == 'con' || rel == 'alt')
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: dis,
+                  title: const Text('Disabilità accertata (art. 3 L. 104/92)', style: TextStyle(fontSize: 14)),
+                  onChanged: (v) => set(() => dis = v),
+                ),
+              if (rel == 'fig') ...[
+                const FieldLabel('Ripartizione della detrazione'),
+                PickChips<int>(
+                  items: const [(100, '100% a carico del dichiarante'), (50, '50% con l’altro genitore')],
+                  selected: quota,
+                  onPick: (v) => set(() => quota = v),
+                ),
+              ],
+              const SizedBox(height: 10),
+              TextField(
+                controller: birth,
+                keyboardType: TextInputType.datetime,
+                style: const TextStyle(fontFamily: fontMono),
+                decoration: const InputDecoration(
+                    labelText: 'Data di nascita', helperText: 'Ricavata dal codice fiscale: correggi se serve'),
+              ),
+            ]),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, 'remove'),
@@ -79,7 +113,12 @@ class _PeopleViewState extends State<PeopleView> {
       ),
     );
     if (res == 'save') {
-      await store.savePerson(x.copyWith(name: n.text.trim(), rel: rel));
+      // la data si salva solo se è diversa da quella del codice fiscale
+      final iso = itToIso(birth.text.trim()) ?? '';
+      final fromCf = cfBirth(x.cf, year);
+      final same = fromCf != null &&
+          iso == '${fromCf.y}-${fromCf.m.toString().padLeft(2, '0')}-${fromCf.d.toString().padLeft(2, '0')}';
+      await store.savePerson(x.copyWith(name: n.text.trim(), rel: rel, dis: dis, quota: quota, birth: same ? '' : iso));
     }
     if (res == 'remove') await store.removePerson(x.cf);
   }
@@ -87,7 +126,7 @@ class _PeopleViewState extends State<PeopleView> {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final year = store.years.first;
+    final year = widget.year ?? store.years.first;
     final r = YearReport(store.expenses, year: year);
     return ListView(padding: const EdgeInsets.all(12), children: [
       CardBox(
@@ -152,10 +191,14 @@ class _PeopleViewState extends State<PeopleView> {
                 onTap: () => _edit(x),
                 title: Text(x.name.isEmpty ? 'Senza nome' : x.name,
                     style: TextStyle(fontWeight: FontWeight.w600, color: x.name.isEmpty ? p.muted : p.ink)),
-                subtitle: Text(
-                  '${x.cf}${x.rel.isEmpty ? '' : ' · ${relLabels[x.rel]}'}',
-                  style: TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.muted),
-                ),
+                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    '${x.cf}${x.rel.isEmpty ? '' : ' · ${relLabels[x.rel]}'}${x.dis ? ' · disabilità' : ''}'
+                    '${x.rel == 'fig' && x.quota == 50 ? ' · 50%' : ''}',
+                    style: TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.muted),
+                  ),
+                  if (x.rel == 'fig') Text(figlioSpiegazione(x, year), style: TextStyle(fontSize: 12, color: p.muted)),
+                ]),
                 trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,

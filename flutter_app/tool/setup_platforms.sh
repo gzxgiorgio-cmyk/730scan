@@ -104,4 +104,36 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/onnxruntime/windows/on
   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
 EOF
 fi
+# 4) PDFium per leggere i PDF (immagine della pagina e testo), dalle compilazioni di bblanchon/pdfium-binaries
+PDFIUM_TAG=chromium/8193
+pdfium_get() { # $1 = pacchetto, $2 = file dentro il pacchetto, $3 = destinazione
+  [ -f "$3" ] && return 0
+  local tmp; tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/p.tgz" "https://github.com/bblanchon/pdfium-binaries/releases/download/${PDFIUM_TAG}/$1.tgz"
+  tar -xzf "$tmp/p.tgz" -C "$tmp" "$2"
+  mkdir -p "$(dirname "$3")"
+  cp "$tmp/$2" "$3"
+}
+pdfium_get pdfium-android-arm64 lib/libpdfium.so android/app/src/main/jniLibs/arm64-v8a/libpdfium.so
+pdfium_get pdfium-android-arm lib/libpdfium.so android/app/src/main/jniLibs/armeabi-v7a/libpdfium.so
+pdfium_get pdfium-android-x64 lib/libpdfium.so android/app/src/main/jniLibs/x86_64/libpdfium.so
+pdfium_get pdfium-linux-x64 lib/libpdfium.so third_party/pdfium/linux/libpdfium.so
+pdfium_get pdfium-win-x64 bin/pdfium.dll third_party/pdfium/windows/pdfium.dll
+if ! grep -q pdfium linux/CMakeLists.txt; then
+  cat >> linux/CMakeLists.txt <<'EOF'
+
+# PDFium per leggere i PDF, caricato dall'app con dart:ffi
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pdfium/linux/libpdfium.so"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
+EOF
+fi
+if ! grep -q pdfium windows/CMakeLists.txt; then
+  cat >> windows/CMakeLists.txt <<'EOF'
+
+# PDFium per leggere i PDF, caricato dall'app con dart:ffi
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pdfium/windows/pdfium.dll"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
+EOF
+fi
+
 echo "Piattaforme pronte."

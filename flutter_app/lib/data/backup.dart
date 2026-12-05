@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import '../core/backup/crypto.dart';
 import '../core/parse/rules.g.dart' show CAT_META;
+import 'calc.dart';
 import 'models.dart';
 
 const _iterations = 250000;
@@ -34,7 +35,10 @@ class BackupContent {
 
   /// Foto per id del documento (byte e estensione), da salvare nella cartella dell'archivio.
   final Map<String, (Uint8List, String)> images;
-  const BackupContent(this.expenses, this.people, this.images);
+
+  /// Dati del calcolo del 730 per anno.
+  final List<CalcProfile> profiles;
+  const BackupContent(this.expenses, this.people, this.images, {this.profiles = const []});
 }
 
 String _dataUrl(Uint8List b) {
@@ -54,7 +58,8 @@ String _str(Object? v, int max) {
 }
 
 /// Prepara il JSON del backup (in chiaro). [readImage] legge i byte della foto di un documento.
-String buildBackupJson(List<Expense> expenses, List<Person> people, Uint8List? Function(Expense) readImage) {
+String buildBackupJson(List<Expense> expenses, List<Person> people, Uint8List? Function(Expense) readImage,
+    {List<CalcProfile> profiles = const []}) {
   final docs = <Map<String, Object?>>[];
   for (final e in expenses) {
     final img = readImage(e);
@@ -85,11 +90,9 @@ String buildBackupJson(List<Expense> expenses, List<Person> people, Uint8List? F
     'app': '730scan',
     'version': 4,
     'exported': DateTime.now().toUtc().toIso8601String(),
-    'people': [
-      for (final p in people) {'cf': p.cf, 'name': p.name, if (p.rel.isNotEmpty) 'rel': p.rel}
-    ],
+    'people': [for (final p in people) p.toJson()],
     'docs': docs,
-    'profiles': const [],
+    'profiles': [for (final p in profiles) p.toJson()],
   });
 }
 
@@ -196,10 +199,21 @@ BackupContent readBackup(String text, {String? password, int? fallbackYear}) {
     final cf = (p['cf'] as String).toUpperCase();
     if (!cfRe.hasMatch(cf) || people.any((x) => x.cf == cf)) continue;
     final rel = p['rel'];
+    final birth = p['birth'];
     people.add(Person(_str(p['name'], 80), cf,
-        rel: rel is String && const ['dich', 'con', 'fig', 'alt', 'nc'].contains(rel) ? rel : ''));
+        rel: rel is String && const ['dich', 'con', 'fig', 'alt', 'nc'].contains(rel) ? rel : '',
+        birth: birth is String && dateRe.hasMatch(birth) ? birth : '',
+        dis: p['dis'] == true,
+        quota: p['quota'] == 50 || p['quota'] == '50' ? 50 : 100));
   }
-  return BackupContent(expenses, people, images);
+  final profiles = <CalcProfile>[];
+  if (j is Map && j['profiles'] is List) {
+    for (final x in (j['profiles'] as List).take(50)) {
+      final pr = CalcProfile.fromJson(x);
+      if (pr != null && !profiles.any((q) => q.year == pr.year)) profiles.add(pr);
+    }
+  }
+  return BackupContent(expenses, people, images, profiles: profiles);
 }
 
 /// Byte della foto di un documento salvato (null se non c'è o non si legge).

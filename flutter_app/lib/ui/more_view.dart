@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/backup.dart';
+import '../data/calc.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'theme.dart';
@@ -13,8 +14,9 @@ import 'widgets.dart';
 
 // Lavoro pesante (foto in base64, cifratura) in un isolate a parte, per non bloccare lo schermo.
 // Funzioni di primo livello: la chiusura non deve portarsi dietro lo stato del widget.
-Future<Uint8List> _makeBackup(List<Expense> expenses, List<Person> people, String pass) => Isolate.run(() {
-      var json = buildBackupJson(expenses, people, readImageFile);
+Future<Uint8List> _makeBackup(List<Expense> expenses, List<Person> people, List<CalcProfile> profiles, String pass) =>
+    Isolate.run(() {
+      var json = buildBackupJson(expenses, people, readImageFile, profiles: profiles);
       if (pass.isNotEmpty) json = encryptBackup(json, pass);
       return Uint8List.fromList(utf8.encode(json));
     });
@@ -87,7 +89,7 @@ class _MoreViewState extends State<MoreView> {
     if (pass == null) return;
     setState(() => busy = 'Preparo il backup…');
     try {
-      final bytes = await _makeBackup([...store.expenses], [...store.people], pass);
+      final bytes = await _makeBackup([...store.expenses], [...store.people], [...store.profiles.values], pass);
       final d = DateTime.now();
       final stamp = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
       final name = '730scan_backup_${pass.isNotEmpty ? 'cifrato_' : ''}$stamp.json';

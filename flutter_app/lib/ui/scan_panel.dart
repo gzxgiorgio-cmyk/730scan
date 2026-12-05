@@ -6,6 +6,7 @@ import '../core/parse/analyze.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../ocr/ocr_service.dart';
+import '../ocr/pdf_reader.dart';
 import 'theme.dart';
 import 'verify_panel.dart';
 import 'widgets.dart';
@@ -35,23 +36,75 @@ class _ScanPanelState extends State<ScanPanel> {
   double progress = 0.02;
   String? error;
 
+  /// Immagine mostrata: la foto, oppure la pagina del PDF appena disegnata.
+  late String shown = isPdfFile(widget.imagePath) ? '' : widget.imagePath;
+
   @override
   void initState() {
     super.initState();
     _run();
   }
 
+  /// Pagina da leggere di un PDF con più pagine: la sceglie chi usa l'app (null = annulla).
+  Future<int?> _askPage(int pages) => showDialog<int>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Il PDF ha $pages pagine'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Quale pagina vuoi leggere?'),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (var i = 1; i <= pages && i <= 60; i++)
+                  ActionChip(label: Text('$i'), onPressed: () => Navigator.pop(ctx, i)),
+              ]),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla'))],
+        ),
+      );
+
+  void _status(String s, double p) {
+    if (mounted) {
+      setState(() {
+        status = s;
+        progress = p;
+      });
+    }
+  }
+
   Future<void> _run() async {
     try {
       final bytes = await File(widget.imagePath).readAsBytes();
-      final out = await OcrService.instance.read(bytes, onStatus: (s, p) {
-        if (mounted) {
-          setState(() {
-            status = s;
-            progress = p;
-          });
+      var out = const OcrOutput('', '', 0, 0, 0);
+      var imagePath = widget.imagePath;
+      if (isPdfFile(widget.imagePath)) {
+        _status('Apro il PDF…', 0.05);
+        final pages = await pdfPageCount(bytes);
+        var page = 1;
+        if (pages > 1) {
+          if (!mounted) return;
+          final pick = await _askPage(pages);
+          if (pick == null) return widget.onCancel();
+          page = pick;
         }
-      });
+        _status('Leggo la pagina $page…', 0.1);
+        final sw = Stopwatch()..start();
+        final pg = await pdfReadPage(bytes, page);
+        imagePath = '${Directory.systemTemp.path}${Platform.pathSeparator}'
+            'pdf_${DateTime.now().microsecondsSinceEpoch}.png';
+        await savePng(pg.image, imagePath);
+        if (mounted) setState(() => shown = imagePath);
+        if (pg.hasText) {
+          // PDF con il testo (fattura elettronica, ricevuta scaricata): niente OCR, il testo è esatto
+          out = OcrOutput(pg.text, pg.text, pg.text.split('\n').length, sw.elapsedMilliseconds, 0);
+        } else {
+          _status('Il PDF è una scansione: lettura OCR…', 0.2);
+          out = await OcrService.instance.readImage(pg.image, onStatus: _status);
+        }
+      } else {
+        out = await OcrService.instance.read(bytes, onStatus: _status);
+      }
       if (!mounted) return;
       final known = widget.store.people.map((p) => p.cf).where((cf) => cf.isNotEmpty).toList();
       final an = analyze(out.text,
@@ -77,7 +130,7 @@ class _ScanPanelState extends State<ScanPanel> {
           supplierVat: an.vat,
           summary: parsed.summary,
           rawText: out.text,
-          imageFile: widget.imagePath,
+          imageFile: imagePath,
           posText: an.posText,
           posAmount: parsed.pos?.amount,
         ),
@@ -100,7 +153,9 @@ class _ScanPanelState extends State<ScanPanel> {
             Expanded(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.file(File(widget.imagePath), fit: BoxFit.contain, cacheWidth: 1200),
+                child: shown.isEmpty
+                    ? Center(child: Icon(Icons.picture_as_pdf_outlined, size: 64, color: p.muted))
+                    : Image.file(File(shown), fit: BoxFit.contain, cacheWidth: 1200),
               ),
             ),
             const SizedBox(height: 16),

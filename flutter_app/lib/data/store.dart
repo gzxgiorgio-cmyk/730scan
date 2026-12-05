@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'backup.dart';
+import 'calc.dart';
 import 'models.dart';
 
 /// Archivio locale: un file JSON nella cartella documenti dell'app, più le foto. Niente server.
@@ -24,6 +25,9 @@ class Store extends ChangeNotifier {
   }
 
   final List<Person> people = [];
+
+  /// Dati del calcolo del 730 per anno d'imposta (redditi, aliquote, rate, CU).
+  final Map<String, CalcProfile> profiles = {};
 
   /// Aspetto: 'auto' (come il sistema), 'light' o 'dark'.
   String look = 'auto';
@@ -63,6 +67,12 @@ class Store extends ChangeNotifier {
           (e) => Person.fromJson((e as Map).cast()),
         ),
       );
+      for (final x in (j['profiles'] as List?) ?? const []) {
+        final pr = CalcProfile.fromJson(x);
+        if (pr != null) profiles[pr.year] = pr;
+      }
+      final lk = j['look'];
+      if (lk is String) look = lk;
     } catch (e) {
       // file danneggiato: lo si mette da parte invece di perderlo
       await _file.rename(
@@ -82,6 +92,8 @@ class Store extends ChangeNotifier {
         'version': 1,
         'expenses': expenses.map((e) => e.toJson()).toList(),
         'people': people.map((p) => p.toJson()).toList(),
+        'profiles': profiles.values.map((p) => p.toJson()).toList(),
+        'look': look,
       }),
     );
     await tmp.rename(_file.path); // scrittura atomica
@@ -180,6 +192,9 @@ class Store extends ChangeNotifier {
       expenses.add(e);
       docs++;
     }
+    for (final pr in c.profiles) {
+      profiles.putIfAbsent(pr.year, () => pr); // come la web app: non sovrascrive l'anno già presente
+    }
     for (final p in c.people) {
       final i = people.indexWhere((x) => x.cf == p.cf);
       if (i < 0) {
@@ -191,6 +206,23 @@ class Store extends ChangeNotifier {
     }
     await _save();
     return (docs, ppl);
+  }
+
+  /// Profilo del calcolo per [year]: se non c'è lo crea, riportando i dati ricorrenti dall'anno prima.
+  CalcProfile profileFor(int year) {
+    final y = '$year';
+    final have = profiles[y];
+    if (have != null) return have;
+    final p = CalcProfile.start(y, profiles);
+    profiles[y] = p;
+    if (p.carried.isNotEmpty) _save();
+    return p;
+  }
+
+  Future<void> saveProfile(CalcProfile p) async {
+    p.saved = DateTime.now().toUtc().toIso8601String();
+    profiles[p.year] = p;
+    await _save();
   }
 
   String personName(String cf) => personByCf(cf)?.label ?? '';

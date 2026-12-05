@@ -57,6 +57,11 @@ class OcrService {
   Future<OcrOutput> read(Uint8List encoded, {void Function(String msg, double p)? onStatus}) async {
     onStatus?.call('Preparo la foto…', 0.05);
     final img = await decodeImage(encoded);
+    return readImage(img, onStatus: onStatus);
+  }
+
+  /// Legge un'immagine già decodificata (ad esempio una pagina di PDF).
+  Future<OcrOutput> readImage(RgbaImage img, {void Function(String msg, double p)? onStatus}) async {
     onStatus?.call('Carico il motore di lettura…', 0.15);
     await warmUp();
     final reply = ReceivePort();
