@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../core/parse/analyze.dart';
 import '../core/parse/receipt_parser.dart';
 import '../core/parse/rules.g.dart';
 import '../data/models.dart';
@@ -61,6 +62,13 @@ class _VerifyPanelState extends State<VerifyPanel> {
   String? error;
   bool busy = false;
 
+  /// Documento già confermato: si apre come scheda fissa, i campi si cambiano solo con "Modifica".
+  late bool editing = widget.isNew;
+
+  /// Persona e rigo: le alternative si vedono solo per i documenti nuovi o dopo "Cambia".
+  late bool pickPerson = widget.isNew || e.cf.isEmpty;
+  late bool pickCat = widget.isNew || !CAT_META.containsKey(e.category) || e.category == 'ND';
+
   Store get store => widget.store;
   List<String> get known => store.people.map((p) => p.cf).where((c) => c.isNotEmpty).toList();
 
@@ -86,13 +94,14 @@ class _VerifyPanelState extends State<VerifyPanel> {
       cfManual.text = e.cf;
     }
     if (e.rawText.isNotEmpty) {
-      parsed = _parse(forcedType: widget.isNew ? null : type);
-      if (widget.isNew && parsed!.dedNote.isNotEmpty) message = parsed!.dedNote;
+      final an = _analyze(forcedType: widget.isNew ? null : type);
+      parsed = an.parsed;
+      if (widget.isNew && an.note.isNotEmpty) message = an.note;
     }
   }
 
-  ParsedDocument _parse({String? forcedType}) =>
-      parseDocument(e.rawText, known: known, year: fiscalYear, forcedType: forcedType, posText: posText);
+  Analysis _analyze({String? forcedType}) =>
+      analyze(e.rawText, known: known, year: fiscalYear, forcedType: forcedType, posText: posText);
 
   @override
   void dispose() {
@@ -109,14 +118,15 @@ class _VerifyPanelState extends State<VerifyPanel> {
   /// Rianalizza il testo già letto con la tipologia scelta (e lo scontrino POS, se c'è).
   void _reread({String? note}) {
     if (e.rawText.isEmpty) return;
-    final pd = _parse(forcedType: type);
+    final an = _analyze(forcedType: type);
     setState(() {
-      parsed = pd;
-      if (pd.amount != null) amount.text = euro(pd.amount!);
-      admitted.text = pd.deductible == null || pd.amount == null || (pd.deductible! - pd.amount!).abs() < 0.005
+      parsed = an.parsed;
+      if (an.posText != null) posText = an.posText;
+      if (an.amount != null) amount.text = euro(an.amount!);
+      admitted.text = an.deductible == null || an.amount == null || (an.deductible! - an.amount!).abs() < 0.005
           ? ''
-          : euro(pd.deductible!);
-      message = pd.dedNote.isNotEmpty ? pd.dedNote : (note ?? 'Importi riletti come ${docTypes[type]}.');
+          : euro(an.deductible!);
+      message = an.note.isNotEmpty ? an.note : (note ?? 'Importi riletti come ${docTypes[type]}.');
     });
   }
 
@@ -402,8 +412,8 @@ class _VerifyPanelState extends State<VerifyPanel> {
         const SizedBox(height: 10),
       ],
       _block('Quando', [
-        _two(
-          _labeled(
+        LayoutBuilder(builder: (context, box) {
+          final dateF = _labeled(
             'Data',
             TextField(
               controller: date,
@@ -411,17 +421,15 @@ class _VerifyPanelState extends State<VerifyPanel> {
               style: const TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
                 hintText: 'gg/mm/aaaa',
-                suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 suffixIcon: IconButton(
                   tooltip: 'Calendario',
-                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.calendar_month_outlined, size: 20),
                   onPressed: _pickDate,
                 ),
               ),
             ),
-          ),
-          _labeled(
+          );
+          final yearF = _labeled(
             'Anno di competenza',
             DropdownButtonFormField<int>(
               initialValue: fiscalYear,
@@ -429,10 +437,14 @@ class _VerifyPanelState extends State<VerifyPanel> {
               items: [for (final k in years) DropdownMenuItem(value: k, child: Text('$k'))],
               onChanged: (v) => setState(() => fiscalYear = v ?? fiscalYear),
             ),
-          ),
-          fa: 3,
-          fb: 2,
-        ),
+          );
+          // la data deve vedersi sempre intera: affiancata all'anno solo se c'è spazio
+          final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+          if (box.maxWidth / scale < 480) {
+            return Column(children: [dateF, const SizedBox(height: 12), yearF]);
+          }
+          return _two(dateF, yearF, fa: 3, fb: 2);
+        }),
       ]),
       _block('Importi', [
         _two(_labeled('Totale', _num(amount)), _labeled('Importo ammesso', _num(admitted, hint: '= totale'))),
@@ -471,17 +483,22 @@ class _VerifyPanelState extends State<VerifyPanel> {
       _block('Chi e cosa', [
         _labeled(
           'Persona',
-          PickChips<String>(
-            items: [
-              for (final x in store.people) (x.cf, x.label),
-              (_other, store.people.isEmpty ? 'Scrivi il codice fiscale' : 'Altro…'),
-              ('', 'Nessuna'),
-            ],
-            selected: person,
-            onPick: (v) => setState(() => person = v),
-          ),
+          pickPerson
+              ? PickChips<String>(
+                  items: [
+                    for (final x in store.people) (x.cf, x.label),
+                    (_other, store.people.isEmpty ? 'Scrivi il codice fiscale' : 'Altro…'),
+                    ('', 'Nessuna'),
+                  ],
+                  selected: person,
+                  onPick: (v) => setState(() => person = v),
+                )
+              : _chosen(
+                  person == _other ? cfManual.text : (store.personByCf(person)?.label ?? 'Nessuna'),
+                  () => setState(() => pickPerson = true),
+                ),
         ),
-        if (person == _other)
+        if (person == _other && pickPerson)
           TextField(
             controller: cfManual,
             textCapitalization: TextCapitalization.characters,
@@ -501,18 +518,20 @@ class _VerifyPanelState extends State<VerifyPanel> {
           ),
         _labeled(
           'Rigo del 730',
-          PickChips<String>(
-            items: [for (final c in cats) (c, '${shortCat(c)} ${catName(c)}')],
-            selected: category,
-            onPick: (v) => setState(() => category = v),
-            trailing: ActionChip(
-              avatar: const Icon(Icons.list, size: 18),
-              label: Text(cats.contains(category) || category == 'ND'
-                  ? 'Tutti i righi'
-                  : '${shortCat(category)} ${catName(category)}'),
-              onPressed: _pickCategory,
-            ),
-          ),
+          pickCat
+              ? PickChips<String>(
+                  items: [for (final c in cats) (c, '${shortCat(c)} ${catName(c)}')],
+                  selected: category,
+                  onPick: (v) => setState(() => category = v),
+                  trailing: ActionChip(
+                    avatar: const Icon(Icons.list, size: 18),
+                    label: Text(cats.contains(category) || category == 'ND'
+                        ? 'Tutti i righi'
+                        : '${shortCat(category)} ${catName(category)}'),
+                    onPressed: _pickCategory,
+                  ),
+                )
+              : _chosen('${shortCat(category)} ${catName(category)}', () => setState(() => pickCat = true)),
         ),
         if (category == 'ND')
           const Notice('Da classificare: non entra nei totali finché non scegli un rigo.')
@@ -577,6 +596,95 @@ class _VerifyPanelState extends State<VerifyPanel> {
     ];
   }
 
+  /// Valore già scelto, con "Cambia" per vedere le alternative.
+  Widget _chosen(String label, VoidCallback onChange) {
+    final p = context.pal;
+    return Row(children: [
+      Flexible(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(20)),
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.onPrimary)),
+        ),
+      ),
+      const SizedBox(width: 6),
+      TextButton(onPressed: onChange, child: const Text('Cambia')),
+    ]);
+  }
+
+  /// Scheda del documento confermato: solo i valori, senza campi da compilare né alternative.
+  List<Widget> _details() {
+    final p = context.pal;
+    final reg = regimeOf(e.category);
+    final who = store.personByCf(e.cf);
+    final meta = CAT_META[e.category];
+    Widget row(String k, String v, {bool mono = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 120, child: Text(k, style: TextStyle(color: p.muted, fontSize: 13.5))),
+            Expanded(
+              child: Text(v.isEmpty ? '—' : v,
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, fontFamily: mono ? fontMono : null)),
+            ),
+          ]),
+        );
+    return [
+      Paper(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(e.supplier.isEmpty ? (docTypes[e.type] ?? 'Documento') : e.supplier,
+              style: TextStyle(fontFamily: fontHead, fontSize: 22, fontWeight: FontWeight.w600, color: p.ink)),
+          const SizedBox(height: 2),
+          Text('${isoToIt(e.date)} · ${docTypes[e.type] ?? e.type} · competenza ${e.fiscalYear}',
+              style: TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            if (reg == 'none')
+              const Tag('Da classificare', kind: TagKind.none)
+            else
+              Tag('${shortCat(e.category)} · ${catName(e.category)}', kind: reg == 'ded' ? TagKind.ded : TagKind.cat),
+            if (who != null)
+              Tag(who.label, kind: TagKind.person)
+            else if (e.cf.isNotEmpty)
+              Tag(e.cf, kind: TagKind.person),
+          ]),
+          Divider(color: p.line, height: 22),
+          SumLine('Totale documento', e.amount),
+          if (e.notAdmitted > 0.004) SumLine('Non detraibile', e.notAdmitted, color: p.muted),
+          if (e.refunded > 0.004)
+            SumLine(e.refundAll ? 'Rimborsato per intero' : 'Rimborso mutua o fondo', e.refunded, color: p.accent),
+          const SizedBox(height: 4),
+          Row(children: [
+            Expanded(child: Kicker(reg == 'ded' ? 'Deducibile' : 'In detrazione', color: p.primary)),
+            Money(reg == 'none' ? 0 : e.net, size: 22, color: reg == 'ded' ? p.ded : p.primary),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      CardBox(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          row('Persona', who == null ? e.cf : '${who.label} · ${e.cf}'),
+          row('P.IVA fornitore', e.supplierVat, mono: true),
+          if (e.summary.isNotEmpty) row('Sunto', e.summary),
+          if (e.posAmount != null) row('Scontrino POS', '${euro(e.posAmount!)} €', mono: true),
+          if (e.note.isNotEmpty) row('Note', e.note),
+          if (reg == 'none')
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Notice('Da classificare: non entra nei totali finché non scegli un rigo con Modifica.'),
+            )
+          else if (meta != null && meta.hint.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(meta.hint, style: TextStyle(fontSize: 12.5, color: p.muted)),
+            ),
+        ]),
+      ),
+    ];
+  }
+
   Widget _actions() {
     final p = context.pal;
     return Container(
@@ -597,16 +705,36 @@ class _VerifyPanelState extends State<VerifyPanel> {
               ),
               const SizedBox(width: 8),
             ],
-            Expanded(
-              flex: 2,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                onPressed: () => widget.onClose(false),
-                child: const Text('Annulla', maxLines: 1, softWrap: false),
+            if (!editing) ...[
+              Expanded(
+                flex: 2,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  onPressed: () => widget.onClose(false),
+                  child: const Text('Chiudi', maxLines: 1, softWrap: false),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(flex: 3, child: FilledButton(onPressed: busy ? null : _save, child: const Text('Salva'))),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: FilledButton.icon(
+                  onPressed: () => setState(() => editing = true),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Modifica'),
+                ),
+              ),
+            ] else ...[
+              Expanded(
+                flex: 2,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  onPressed: () => widget.isNew ? widget.onClose(false) : setState(() => editing = false),
+                  child: const Text('Annulla', maxLines: 1, softWrap: false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(flex: 3, child: FilledButton(onPressed: busy ? null : _save, child: const Text('Salva'))),
+            ],
           ]),
         ]),
       ),
@@ -653,7 +781,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
                 ),
               ),
             ),
-          ..._fields(),
+          ...(editing ? _fields() : _details()),
         ],
       );
       return Column(children: [
@@ -694,7 +822,7 @@ class VerifyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text(isNew ? 'Verifica i dati' : 'Modifica documento',
+          title: Text(isNew ? 'Verifica i dati' : 'Documento',
               style:
                   TextStyle(fontFamily: fontHead, fontWeight: FontWeight.w600, fontSize: 20, color: context.pal.ink)),
         ),

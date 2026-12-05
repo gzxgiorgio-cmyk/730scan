@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scan730/core/parse/analyze.dart';
 import 'package:scan730/core/parse/receipt_parser.dart';
 import 'package:scan730/data/models.dart';
 import 'package:scan730/data/store.dart';
@@ -172,6 +173,40 @@ void main() {
     final e = _doc(3)..id = 'nuovo2';
     return _shot(t, 'telefono_6_verifica_basso', _app(VerifyPage(store: store, expense: e)), phone, 2,
         act: () => t.drag(find.byType(ListView).first, const Offset(0, -700)));
+  });
+  testWidgets('telefono: fattura con quota a carico del paziente e POS di traverso', (t) {
+    const text = 'CENTRO DIAGNOSTICO SRL\nVia Roma 1 Torino\nP.IVA 01234567890\nFATTURA 1742 del 02/02/2026\n'
+        'Esame ecografico 75,00\nTotale documento 75,00\nBancomat 40,00  Bonifico bancario ASSICURAZIONE 35,00';
+    const pos = 'nexi\nMASTERCARD\nACQUISTO\nTML 06889671 STAN 014175\nIMPORTO EUR 48,88\nTRANSAZIONE APPROVATA';
+    final an = analyze(text, known: store.people.map((x) => x.cf).toList(), year: 2026, posText: pos);
+    final e = Expense(
+      id: 'quota',
+      createdAt: DateTime(2026, 2, 2),
+      date: an.parsed.date ?? '',
+      fiscalYear: 2026,
+      type: an.parsed.type,
+      category: an.parsed.category,
+      amount: an.amount ?? 0,
+      deductible: an.deductible,
+      cf: 'RSSMRA80A01H501U',
+      supplier: an.supplier,
+      supplierVat: an.parsed.supplierVat,
+      rawText: text,
+      posText: an.posText,
+      posAmount: an.parsed.pos?.amount,
+    );
+    return _shot(t, 'telefono_5b_quota_paziente', _app(VerifyPage(store: store, expense: e, isNew: true)), phone, 2,
+        act: () => t.drag(find.byType(ListView).first, const Offset(0, -330)));
+  });
+  testWidgets('telefono: documento confermato', (t) {
+    return _shot(t, 'telefono_6b_scheda', _app(VerifyPage(store: store, expense: _doc(0))), phone, 2);
+  });
+  testWidgets('telefono: modifica di un documento confermato', (t) {
+    return _shot(t, 'telefono_6c_modifica', _app(VerifyPage(store: store, expense: _doc(0))), phone, 2, act: () async {
+      await t.tap(find.text('Modifica'));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(ListView).first, const Offset(0, -620));
+    });
   });
   testWidgets('telefono: documenti, tema scuro',
       (t) => _shot(t, 'telefono_7_scuro', _app(AppShell(store: store), b: Brightness.dark), phone, 2));

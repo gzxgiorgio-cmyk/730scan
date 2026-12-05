@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../core/parse/receipt_parser.dart';
+import '../core/parse/analyze.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../ocr/ocr_service.dart';
@@ -54,7 +54,9 @@ class _ScanPanelState extends State<ScanPanel> {
       });
       if (!mounted) return;
       final known = widget.store.people.map((p) => p.cf).where((cf) => cf.isNotEmpty).toList();
-      final parsed = parseDocument(out.text, known: known, year: widget.fiscalYear);
+      final an =
+          analyze(out.text, known: known, year: widget.fiscalYear, posText: out.sideText.isEmpty ? null : out.sideText);
+      final parsed = an.parsed;
       final now = DateTime.now();
       widget.onRead(
         Expense(
@@ -64,15 +66,17 @@ class _ScanPanelState extends State<ScanPanel> {
           fiscalYear: widget.fiscalYear,
           type: parsed.type,
           category: parsed.category,
-          amount: parsed.amount ?? 0,
-          deductible: parsed.deductible,
+          amount: an.amount ?? 0,
+          deductible: an.deductible,
           nonDeductible: parsed.nonDeductible,
           cf: parsed.cf ?? '',
-          supplier: parsed.supplier,
+          supplier: an.supplier,
           supplierVat: parsed.supplierVat,
           summary: parsed.summary,
           rawText: out.text,
           imageFile: widget.imagePath,
+          posText: an.posText,
+          posAmount: parsed.pos?.amount,
         ),
         out.ms,
       );

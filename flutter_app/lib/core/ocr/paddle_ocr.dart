@@ -51,7 +51,10 @@ class OcrResult {
   final String text;
   final List<OcrLine> lines;
   final int detMs, recMs, rereads;
-  const OcrResult(this.text, this.lines, this.detMs, this.recMs, this.rereads);
+
+  /// Testo scritto di traverso nella stessa foto (es. scontrino del POS pinzato girato), letto a parte.
+  final String sideText;
+  const OcrResult(this.text, this.lines, this.detMs, this.recMs, this.rereads, {this.sideText = ''});
 }
 
 class OcrBox {
@@ -83,24 +86,39 @@ class PaddleOcr {
   });
 
   /// Legge un'immagine. [onStatus] riceve messaggio e avanzamento 0..1.
-  OcrResult read(
-    RgbaImage src, {
-    void Function(String msg, double p)? onStatus,
-  }) {
+  /// Se nella foto c'è un blocco di testo girato di 90° (uno scontrino del POS pinzato di traverso), lo
+  /// ritaglia, lo raddrizza e lo legge a parte: il risultato è in [OcrResult.sideText].
+  OcrResult read(RgbaImage src, {void Function(String msg, double p)? onStatus, bool lookSideways = true}) {
     onStatus?.call('Cerco le righe di testo…', 0.3);
     final sw = Stopwatch()..start();
     final boxes = _detect(src);
     final detMs = sw.elapsedMilliseconds;
     sw.reset();
+    final tall = lookSideways ? sidewaysBoxes(boxes) : const <OcrBox>[];
+    final main = tall.isEmpty ? boxes : boxes.where((b) => !tall.contains(b)).toList();
+    final lines = _readBoxes(src, main, onStatus: onStatus);
+    var side = '';
+    if (tall.isNotEmpty) {
+      onStatus?.call('Leggo lo scontrino girato…', 0.92);
+      side = _readSideways(src, tall);
+    }
+    return OcrResult(lines.map((l) => l.text).join('\n'), lines, detMs, sw.elapsedMilliseconds, _rereads,
+        sideText: side);
+  }
+
+  int _rereads = 0;
+
+  List<OcrLine> _readBoxes(RgbaImage src, List<OcrBox> boxes, {void Function(String msg, double p)? onStatus}) {
     final rows = _rows(boxes);
     final lines = <OcrLine>[];
-    var k = 0, rereads = 0;
+    var k = 0;
+    _rereads = 0;
     for (final r in rows) {
       final parts = <({String t, double c})>[];
       for (final b in r.items) {
         var q = _recognize(src, b);
         if (cfg.rereadBelow > 0 && q.c < cfg.rereadBelow) {
-          rereads++;
+          _rereads++;
           for (final alt in _variants(b)) {
             final a = _recognize(src, alt.box, flip: alt.flip);
             if (a.t.trim().isNotEmpty && a.c > q.c + 0.02) q = a;
@@ -110,25 +128,41 @@ class PaddleOcr {
       }
       k++;
       if (onStatus != null && k % 4 == 0) {
-        onStatus('Lettura del testo…', 0.3 + 0.65 * k / rows.length);
+        onStatus('Lettura del testo…', 0.3 + 0.6 * k / rows.length);
       }
       if (parts.isNotEmpty) {
         lines.add(
-          OcrLine(
-            parts.map((q) => q.t).join('  '),
-            parts.fold<double>(0, (a, q) => a + q.c) / parts.length,
-            r.y0,
-          ),
-        );
+            OcrLine(parts.map((q) => q.t).join('  '), parts.fold<double>(0, (a, q) => a + q.c) / parts.length, r.y0));
       }
     }
-    return OcrResult(
-      lines.map((l) => l.text).join('\n'),
-      lines,
-      detMs,
-      sw.elapsedMilliseconds,
-      rereads,
-    );
+    return lines;
+  }
+
+  /// Ritaglia la zona delle righe verticali, la gira nei due sensi e tiene la lettura migliore.
+  String _readSideways(RgbaImage src, List<OcrBox> tall) {
+    var x0 = double.infinity, y0 = double.infinity, x1 = -double.infinity, y1 = -double.infinity;
+    for (final b in tall) {
+      x0 = math.min(x0, b.cx - b.w / 2);
+      x1 = math.max(x1, b.cx + b.w / 2);
+      y0 = math.min(y0, b.cy - b.h / 2);
+      y1 = math.max(y1, b.cy + b.h / 2);
+    }
+    final m = 0.04 * math.max(x1 - x0, y1 - y0);
+    final crop = cropRect(src, (x0 - m).floor(), (y0 - m).floor(), (x1 + m).ceil(), (y1 + m).ceil());
+    var best = '';
+    double bestScore = 0;
+    for (final k in const [3, 1]) {
+      final img = rotate90(crop, k);
+      final lines = _readBoxes(img, _detect(img));
+      final score = lines.fold<double>(0, (a, l) => a + l.text.length * l.conf);
+      if (score > bestScore) {
+        bestScore = score;
+        best = lines.map((l) => l.text).join('\n');
+      }
+      // lettura già buona nel primo verso: l'altro verso non serve (risparmia tempo)
+      if (bestScore > 250) break;
+    }
+    return best;
   }
 
   /// Ritagli alternativi per una riga incerta: un po' più alta (lettere tagliate sopra/sotto)
@@ -333,4 +367,24 @@ List<OcrBox> boxesFromProb(
     boxes.add(OcrBox(cx, cy, th, (bw + 2 * d) * ws, (bh + 2 * d) * hs));
   }
   return boxes;
+}
+
+/// Righe di testo girate di 90°: il rilevatore le vede come rettangoli alti e stretti.
+/// Si considerano solo se sono parecchie (un blocco vero, non qualche segno sparso).
+List<OcrBox> sidewaysBoxes(List<OcrBox> boxes) {
+  final tall = boxes.where((b) => b.h > 2.2 * b.w && b.h > 40).toList();
+  if (tall.length < 5) return const [];
+  // solo quelle vicine tra loro: il blocco più numeroso
+  tall.sort((a, b) => a.cx.compareTo(b.cx));
+  final groups = <List<OcrBox>>[];
+  for (final b in tall) {
+    final g = groups.isEmpty ? null : groups.last;
+    if (g != null && (b.cx - g.last.cx).abs() < 3 * math.max(b.w, g.last.w) + 20) {
+      g.add(b);
+    } else {
+      groups.add([b]);
+    }
+  }
+  groups.sort((a, b) => b.length.compareTo(a.length));
+  return groups.first.length >= 5 ? groups.first : const [];
 }

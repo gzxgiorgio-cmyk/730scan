@@ -52,7 +52,8 @@ void main(List<String> args) {
         'ms': sw.elapsedMilliseconds,
         'detMs': r.detMs,
         'recMs': r.recMs,
-        'rereads': r.rereads
+        'rereads': r.rereads,
+        'side': r.sideText
       };
     }
     out.add({'file': c['file'], 'res': res});

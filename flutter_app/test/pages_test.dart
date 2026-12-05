@@ -87,6 +87,12 @@ void main() {
     _size(t, const Size(900, 900));
     await t.pumpWidget(_app(VerifyPage(store: store, expense: _expense(id: 'n2'))));
     await t.pumpAndSettle();
+    // documento già confermato: scheda fissa, senza campi né alternative finché non si tocca Modifica
+    expect(find.text('Rigo del 730'), findsNothing);
+    expect(find.text('Anna'), findsNothing);
+    await t.tap(find.text('Modifica'));
+    await t.pumpAndSettle();
+    expect(find.text('Cambia'), findsNWidgets(2));
     await t.enterText(find.widgetWithText(TextField, '0,00'), '20,00');
     await t.tap(find.text('Salva'));
     await t.pump();
@@ -114,5 +120,16 @@ void main() {
     await _io(t);
     expect(store.personByCf('BNCNNA82C41H501X')?.name, 'Anna');
     expect(store.expenses.firstWhere((e) => e.id == 'n3').cf, 'BNCNNA82C41H501X');
+  });
+
+  testWidgets('la data si vede intera anche con il testo grande', (t) async {
+    _size(t, const Size(360, 740));
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpWidget(_app(VerifyPage(store: store, expense: _expense(id: 'n4'), isNew: true)));
+    await t.pumpAndSettle();
+    final field = t.getSize(find.widgetWithText(TextField, '12/11/2026'));
+    expect(field.width, greaterThan(300)); // a tutta larghezza, non affiancata all'anno
+    expect(t.takeException(), isNull);
   });
 }

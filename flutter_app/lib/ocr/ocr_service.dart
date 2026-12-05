@@ -18,7 +18,8 @@ class OcrOutput {
   final int lines;
   final int ms;
   final int rotation; // quarti di giro applicati per raddrizzare la foto
-  const OcrOutput(this.text, this.rawText, this.lines, this.ms, this.rotation);
+  final String sideText; // testo girato di traverso nella foto (scontrino POS pinzato), già corretto
+  const OcrOutput(this.text, this.rawText, this.lines, this.ms, this.rotation, {this.sideText = ''});
 }
 
 /// Lettura OCR in un isolate separato, così l'interfaccia resta fluida.
@@ -73,7 +74,8 @@ class OcrService {
           onStatus?.call(msg[1] as String, msg[2] as double);
         case 'done':
           done.complete(OcrOutput(
-              repairOcrText(msg[1] as String), msg[1] as String, msg[2] as int, msg[3] as int, msg[4] as int));
+              repairOcrText(msg[1] as String), msg[1] as String, msg[2] as int, msg[3] as int, msg[4] as int,
+              sideText: repairOcrText(msg[5] as String)));
           reply.close();
         case 'error':
           done.completeError(OrtException(msg[1] as String));
@@ -149,7 +151,7 @@ void _workerMain(List<Object?> args) {
           if (best.lines.length >= 8) break;
         }
       }
-      reply.send(['done', best.text, best.lines.length, sw.elapsedMilliseconds, rot]);
+      reply.send(['done', best.text, best.lines.length, sw.elapsedMilliseconds, rot, best.sideText]);
     } catch (e) {
       reply.send(['error', '$e']);
     }

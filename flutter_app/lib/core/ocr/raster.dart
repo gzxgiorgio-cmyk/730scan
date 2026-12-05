@@ -148,3 +148,22 @@ RgbaImage rotate90(RgbaImage s, int k) {
   }
   return RgbaImage(nw, nh, out);
 }
+
+/// Ritaglio rettangolare (i bordi oltre l'immagine diventano bianchi).
+RgbaImage cropRect(RgbaImage s, int x0, int y0, int x1, int y1) {
+  final w = math.max(1, x1 - x0), h = math.max(1, y1 - y0);
+  final out = RgbaImage.white(w, h);
+  for (var y = 0; y < h; y++) {
+    final sy = y0 + y;
+    if (sy < 0 || sy >= s.height) continue;
+    for (var x = 0; x < w; x++) {
+      final sx = x0 + x;
+      if (sx < 0 || sx >= s.width) continue;
+      final si = (sy * s.width + sx) * 4, di = (y * w + x) * 4;
+      out.data[di] = s.data[si];
+      out.data[di + 1] = s.data[si + 1];
+      out.data[di + 2] = s.data[si + 2];
+    }
+  }
+  return out;
+}
