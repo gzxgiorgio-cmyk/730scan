@@ -11,8 +11,7 @@ import 'package:scan730/data/backup.dart';
 import 'package:scan730/data/models.dart';
 import 'package:scan730/data/store.dart';
 
-String _hex(List<int> b) =>
-    b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+String _hex(List<int> b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
 Expense _e(String id, {String cf = 'RSSMRA80A01H501U'}) => Expense(
       id: id,
@@ -37,11 +36,8 @@ Expense _e(String id, {String cf = 'RSSMRA80A01H501U'}) => Expense(
 void main() {
   group('cifratura', () {
     test('SHA-256 e HMAC sui vettori noti', () {
-      expect(_hex(sha256(utf8.encode('abc'))),
-          'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-      expect(
-          _hex(hmacSha256(utf8.encode('key'),
-              utf8.encode('The quick brown fox jumps over the lazy dog'))),
+      expect(_hex(sha256(utf8.encode('abc'))), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+      expect(_hex(hmacSha256(utf8.encode('key'), utf8.encode('The quick brown fox jumps over the lazy dog'))),
           'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8');
     });
     test('PBKDF2 (RFC 7914)', () {
@@ -49,8 +45,7 @@ void main() {
           '55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783');
     });
     test('AES-256-GCM: cifra e decifra, rifiuta un file alterato', () {
-      final key = List.generate(32, (i) => i),
-          iv = List.generate(12, (i) => 100 + i);
+      final key = List.generate(32, (i) => i), iv = List.generate(12, (i) => 100 + i);
       final msg = utf8.encode('contenuto di prova àèéìòù' * 9);
       final sealed = aesGcmEncrypt(key, iv, msg);
       expect(utf8.decode(aesGcmDecrypt(key, iv, sealed)), utf8.decode(msg));
@@ -61,8 +56,7 @@ void main() {
 
   group('backup', () {
     test('si apre il backup cifrato della web app', () {
-      final text =
-          File('test/fixtures/backup_wa_cifrato.json').readAsStringSync();
+      final text = File('test/fixtures/backup_wa_cifrato.json').readAsStringSync();
       expect(() => readBackup(text), throwsA(isA<NeedsPassword>()));
       expect(() => readBackup(text, password: 'sbagliata'),
           throwsA(isA<NeedsPassword>().having((e) => e.wrong, 'wrong', true)));
@@ -91,19 +85,13 @@ void main() {
 
     test('salvato qui, si riapre uguale (in chiaro e con password)', () {
       final img = Uint8List.fromList([0xff, 0xd8, 0xff, 1, 2, 3]);
-      final json = buildBackupJson(
-          [_e('a1'), _e('a2', cf: '')],
-          const [Person('Mario', 'RSSMRA80A01H501U', rel: 'dich')],
-          (e) => e.id == 'a1' ? img : null);
+      final json = buildBackupJson([_e('a1'), _e('a2', cf: '')],
+          const [Person('Mario', 'RSSMRA80A01H501U', rel: 'dich')], (e) => e.id == 'a1' ? img : null);
       final m = jsonDecode(json) as Map;
       expect(m['app'], '730scan');
       expect(m['version'], 4);
-      expect((m['docs'] as List).first['image'],
-          startsWith('data:image/jpeg;base64,'));
-      for (final text in [
-        json,
-        encryptBackup(json, 'una-password', rnd: Random(1))
-      ]) {
+      expect((m['docs'] as List).first['image'], startsWith('data:image/jpeg;base64,'));
+      for (final text in [json, encryptBackup(json, 'una-password', rnd: Random(1))]) {
         final c = readBackup(text, password: 'una-password');
         final e = c.expenses.first;
         expect(e.id, 'a1');
@@ -129,14 +117,23 @@ void main() {
       final store = Store.memory();
       await store.upsert(_e('a1'));
       await store.savePerson(const Person('', 'RSSMRA80A01H501U'));
-      final c = BackupContent([_e('a1'), _e('a2')],
-          const [Person('Mario', 'RSSMRA80A01H501U', rel: 'dich')], const {});
+      final c = BackupContent([_e('a1'), _e('a2')], const [Person('Mario', 'RSSMRA80A01H501U', rel: 'dich')], const {});
       final (docs, ppl) = await store.importBackup(c);
       expect(docs, 1);
       expect(ppl, 0);
       expect(store.expenses.length, 2);
-      expect(store.people.single.name,
-          'Mario'); // il nome mancante viene preso dal backup
+      expect(store.people.single.name, 'Mario'); // il nome mancante viene preso dal backup
+    });
+
+    test('il ripristino può sostituire tutti i documenti, le persone restano', () async {
+      final store = Store.memory();
+      await store.upsert(_e('vecchio1'));
+      await store.upsert(_e('vecchio2'));
+      await store.savePerson(const Person('Mario', 'RSSMRA80A01H501U'));
+      final (docs, _) = await store.importBackup(BackupContent([_e('nuovo')], const [], const {}), replace: true);
+      expect(docs, 1);
+      expect(store.expenses.map((e) => e.id), ['nuovo']);
+      expect(store.people.single.name, 'Mario');
     });
   });
 }

@@ -154,8 +154,20 @@ class Store extends ChangeNotifier {
 
   /// Aggiunge il contenuto di un backup: i documenti con un id già presente e le persone già note
   /// restano come sono. Restituisce quanti documenti e persone sono stati aggiunti.
-  Future<(int, int)> importBackup(BackupContent c) async {
+  /// Con [replace] i documenti dell'archivio (e le loro foto) vengono tolti prima; le persone restano.
+  Future<(int, int)> importBackup(BackupContent c, {bool replace = false}) async {
     var docs = 0, ppl = 0;
+    if (replace) {
+      for (final e in expenses) {
+        final f = e.imageFile;
+        if (f != null && !_memory) {
+          try {
+            await File(f).delete();
+          } catch (_) {}
+        }
+      }
+      expenses.clear();
+    }
     for (final e in c.expenses) {
       if (expenses.any((x) => x.id == e.id)) continue;
       final img = c.images[e.id];

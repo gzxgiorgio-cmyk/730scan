@@ -125,23 +125,49 @@ class _MoreViewState extends State<MoreView> {
       final fresh = content.expenses.where((e) => !store.expenses.any((x) => x.id == e.id)).length;
       if (mounted) setState(() => busy = null);
       if (!mounted) return;
-      final ok = await showDialog<bool>(
+      final have = store.expenses.length;
+      final choice = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Ripristinare il backup?'),
-          content: Text('Nel file ci sono ${content.expenses.length} documenti e ${content.people.length} persone. '
-              '${fresh == content.expenses.length ? 'Verranno aggiunti tutti' : 'Verranno aggiunti i $fresh che mancano'}'
-              ' all’archivio; quelli già presenti restano come sono.'),
+          content: Text('Nel file ci sono ${content.expenses.length} documenti e ${content.people.length} persone; '
+              'qui ne hai $have.\n\n'
+              '• Aggiungi: entrano i $fresh documenti che mancano, quelli che hai restano come sono.\n'
+              '• Sostituisci: i $have documenti di qui vengono tolti e restano solo quelli del backup. '
+              'Le persone restano.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ripristina')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla')),
+            if (have > 0)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'replace'),
+                style: TextButton.styleFrom(foregroundColor: Theme.of(ctx).colorScheme.error),
+                child: const Text('Sostituisci tutto'),
+              ),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'add'), child: const Text('Aggiungi')),
           ],
         ),
       );
-      if (ok != true) return;
+      if (choice == null || !mounted) return;
+      if (choice == 'replace') {
+        final sure = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Sostituire tutti i documenti?'),
+            content: Text('I $have documenti di questo dispositivo e le loro foto verranno cancellati. '
+                'Se non hai un backup di questi dati, annulla e salvalo prima.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sostituisci')),
+            ],
+          ),
+        );
+        if (sure != true) return;
+      }
       setState(() => busy = 'Salvo i documenti…');
-      final (docs, ppl) = await store.importBackup(content);
-      _say('Aggiunti $docs documenti e $ppl persone');
+      final (docs, ppl) = await store.importBackup(content, replace: choice == 'replace');
+      _say(choice == 'replace'
+          ? 'Documenti sostituiti: ora sono $docs, più $ppl persone nuove'
+          : 'Aggiunti $docs documenti e $ppl persone');
     } on FormatException catch (e) {
       _say('Backup non leggibile: ${e.message}');
     } catch (e) {
