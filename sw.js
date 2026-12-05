@@ -1,5 +1,5 @@
 /* Service worker: l'app funziona offline dopo la prima apertura. Aumenta VERSION a ogni aggiornamento. */
-const VERSION = '730scan-2026-11-27-4';
+const VERSION = '730scan-2026-12-05-1';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'paddle.js', 'jspdf.umd.min.js', 'ort.wasm.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'det.onnx', 'rec.onnx', 'chars.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 /* cache:'reload' = si scarica sempre dal server, mai dalla copia temporanea del browser (GitHub la tiene fino a 10 minuti) */
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => Promise.all(CORE.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(u); return c.put(u, r); }).catch(err => { if (u !== './') throw err; })))).then(() => self.skipWaiting())); });
