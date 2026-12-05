@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14a08c"/><stop offset="1" stop-color="#05594e"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef4f1"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#02332c" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="114" fill="url(#bg)"/>
+  <!-- scontrino con il bordo strappato -->
+  <g filter="url(#sh)">
+    <path d="M150 96 h212 a18 18 0 0 1 18 18 v282
+             l-17.7 14 -17.7 -14 -17.7 14 -17.7 -14 -17.7 14 -17.7 -14 -17.7 14 -17.7 -14 -17.7 14 -17.7 -14 -17.7 14 -17.7 -14
+             v-282 a18 18 0 0 1 18 -18 z" fill="url(#paper)"/>
+  </g>
+  <rect x="180" y="134" width="152" height="12" rx="6" fill="#c9e6df"/>
+  <rect x="180" y="158" width="104" height="12" rx="6" fill="#c9e6df"/>
+  <text x="256" y="286" text-anchor="middle" font-family="IBM Plex Sans Condensed" font-weight="600" font-size="112" fill="#08695c" letter-spacing="-2">730</text>
+  <rect x="180" y="318" width="152" height="3" rx="1.5" fill="#08695c" opacity="0.35"/>
+  <rect x="180" y="336" width="70" height="12" rx="6" fill="#c9e6df"/>
+  <rect x="282" y="334" width="50" height="16" rx="5" fill="#f4b447"/>
+  <!-- angoli del mirino di scansione -->
+  <g fill="none" stroke="#ffd27a" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M98 150 v-44 a22 22 0 0 1 22 -22 h44"/>
+    <path d="M348 84 h44 a22 22 0 0 1 22 22 v44"/>
+    <path d="M414 362 v44 a22 22 0 0 1 -22 22 h-44"/>
+    <path d="M164 428 h-44 a22 22 0 0 1 -22 -22 v-44"/>
+  </g>
+</svg>

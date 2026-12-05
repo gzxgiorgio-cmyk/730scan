@@ -60,6 +60,9 @@ s = s.replace('signingConfig = signingConfigs.getByName("debug")',
 open(p, 'w').write(s)
 PYEOF
 fi
+# Icona dell'app (disegno in assets/icon/icon.svg): Android con icona adattiva, Windows .ico
+cp -R assets/icon/android/. android/app/src/main/res/
+cp assets/icon/windows/app_icon.ico windows/runner/resources/app_icon.ico
 sed -i.bak 's/android:label="scan730"/android:label="730 Scan"/' android/app/src/main/AndroidManifest.xml && rm -f android/app/src/main/AndroidManifest.xml.bak
 
 # 3) Linux e Windows: la libreria nativa scaricata dalle release ufficiali e copiata accanto al programma
