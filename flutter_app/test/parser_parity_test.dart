@@ -9,11 +9,12 @@ import 'package:scan730/core/parse/receipt_parser.dart';
 
 Object? canon(Object? v) {
   if (v is double && v == v.roundToDouble()) return v.toInt();
-  if (v is Map)
+  if (v is Map) {
     return {
       for (final e in v.entries)
         if (e.key != 'raw') e.key: canon(e.value)
     };
+  }
   if (v is List) return v.map(canon).toList();
   return v;
 }

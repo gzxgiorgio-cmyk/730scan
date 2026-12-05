@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:scan730/core/calc/sim730.dart';
 import 'package:scan730/core/pdf/pdfium.dart';
 import 'package:scan730/data/calc.dart';
 import 'package:scan730/data/models.dart';

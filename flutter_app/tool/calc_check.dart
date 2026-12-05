@@ -74,8 +74,8 @@ List<String> run(Map j) {
 
 void main(List<String> a) {
   final errs = run(jsonDecode(File(a.isEmpty ? 'test/fixtures/calc_cases.json' : a[0]).readAsStringSync()));
-  print(errs.isEmpty ? 'tutto uguale' : '${errs.length} differenze');
+  stdout.writeln(errs.isEmpty ? 'tutto uguale' : '${errs.length} differenze');
   for (final e in errs.take(40)) {
-    print(e);
+    stdout.writeln(e);
   }
 }
