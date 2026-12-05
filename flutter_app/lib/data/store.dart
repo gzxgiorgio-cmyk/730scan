@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'backup.dart';
 import 'models.dart';
 
 /// Archivio locale: un file JSON nella cartella documenti dell'app, più le foto. Niente server.
@@ -11,6 +12,17 @@ class Store extends ChangeNotifier {
   final Directory dir;
   final bool _memory;
   final List<Expense> expenses = [];
+
+  /// Nome del fornitore per partita IVA, dai documenti già salvati (il più recente vince).
+  Map<String, String> get suppliersByVat {
+    final m = <String, String>{};
+    final sorted = [...expenses]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    for (final e in sorted) {
+      if (e.supplierVat.length == 11 && e.supplier.trim().isNotEmpty) m[e.supplierVat] = e.supplier.trim();
+    }
+    return m;
+  }
+
   final List<Person> people = [];
 
   /// Aspetto: 'auto' (come il sistema), 'light' o 'dark'.
@@ -138,6 +150,35 @@ class Store extends ChangeNotifier {
     final dest = '$imagesDir${Platform.pathSeparator}$id$ext';
     await File(path).copy(dest);
     return dest;
+  }
+
+  /// Aggiunge il contenuto di un backup: i documenti con un id già presente e le persone già note
+  /// restano come sono. Restituisce quanti documenti e persone sono stati aggiunti.
+  Future<(int, int)> importBackup(BackupContent c) async {
+    var docs = 0, ppl = 0;
+    for (final e in c.expenses) {
+      if (expenses.any((x) => x.id == e.id)) continue;
+      final img = c.images[e.id];
+      if (img != null && !_memory) {
+        final safe = e.id.replaceAll(RegExp(r'[^\w.\-]'), '_');
+        final f = File('$imagesDir${Platform.pathSeparator}$safe.${img.$2}');
+        await f.writeAsBytes(img.$1);
+        e.imageFile = f.path;
+      }
+      expenses.add(e);
+      docs++;
+    }
+    for (final p in c.people) {
+      final i = people.indexWhere((x) => x.cf == p.cf);
+      if (i < 0) {
+        people.add(p);
+        ppl++;
+      } else if (people[i].name.isEmpty && p.name.isNotEmpty) {
+        people[i] = people[i].copyWith(name: p.name, rel: people[i].rel.isEmpty ? p.rel : null);
+      }
+    }
+    await _save();
+    return (docs, ppl);
   }
 
   String personName(String cf) => personByCf(cf)?.label ?? '';

@@ -12,13 +12,27 @@ class Analysis {
 
   /// Testo dello scontrino POS usato (allegato a parte o trovato di traverso nella foto), già corretto.
   final String? posText;
-  const Analysis(this.parsed, this.supplier, this.amount, this.deductible, this.note, this.posText);
+
+  /// Codice fiscale, anche ricostruito se l'OCR l'ha spezzato o letto male (null se non c'è).
+  final String? cf;
+  final bool cfCertain;
+
+  /// Partita IVA del fornitore, corretta se l'OCR ha letto male una cifra.
+  final String vat;
+  const Analysis(this.parsed, this.supplier, this.amount, this.deductible, this.note, this.posText,
+      {this.cf, this.cfCertain = false, this.vat = ''});
 }
 
 String _it(double v) => v.toStringAsFixed(2).replaceFirst('.', ',');
 
 /// [text]: testo della foto. [posText]: testo di uno scontrino POS (foto a parte o letto di traverso).
-Analysis analyze(String text, {List<String> known = const [], int? year, String? forcedType, String? posText}) {
+/// [suppliers]: nomi dei fornitori già in archivio per partita IVA (si riusano quelli già controllati).
+Analysis analyze(String text,
+    {List<String> known = const [],
+    int? year,
+    String? forcedType,
+    String? posText,
+    Map<String, String> suppliers = const {}}) {
   String? pos = posText;
   final p0 = pos == null ? null : parsePos(pos);
   if (pos != null && p0 == null) pos = null; // non è uno scontrino del POS
@@ -36,7 +50,9 @@ Analysis analyze(String text, {List<String> known = const [], int? year, String?
     }
   }
   final p = parseDocument(text, known: known, year: year, forcedType: forcedType, posText: pos);
-  final supplier = refineSupplier(text.split('\n'), p.supplier);
+  final vat = refineVat(p.supplierVat, suppliers: suppliers);
+  final stored = suppliers[vat];
+  final supplier = stored != null && stored.isNotEmpty ? stored : refineSupplier(text.split('\n'), p.supplier);
   var ded = p.deductible;
   var note = p.dedNote;
   final share = patientShare(p.lines, p.amount);
@@ -50,5 +66,15 @@ Analysis analyze(String text, {List<String> known = const [], int? year, String?
   if (p.pos != null && posText != null && note.isNotEmpty && !note.contains('POS')) {
     note = 'Scontrino POS trovato nella foto. $note';
   }
-  return Analysis(p, supplier, p.amount, ded, note, p.pos == null ? null : pos);
+  // avvisi pagoPA: la data stampata è la scadenza ("entro il"), non il giorno del pagamento
+  if (p.date != null) {
+    final d = '${p.date!.substring(8, 10)}/${p.date!.substring(5, 7)}/${p.date!.substring(0, 4)}';
+    if (RegExp('entro\\s*[il]{0,2}\\s*$d', caseSensitive: false).hasMatch(text)) {
+      note = '${note.isEmpty ? '' : '$note '}La data letta ($d) è la scadenza dell’avviso: se hai pagato prima, '
+          'metti il giorno del pagamento.';
+    }
+  }
+  final cf = refineCf(text.split('\n'), p.cf, p.cfCertain, known, supplier: supplier);
+  return Analysis(p, supplier, p.amount, ded, note, p.pos == null ? null : pos,
+      cf: cf.cf, cfCertain: cf.certain, vat: vat);
 }

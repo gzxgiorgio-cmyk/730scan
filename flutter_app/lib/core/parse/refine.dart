@@ -2,7 +2,7 @@
 // parseDocument() resta identico alla web app (test/parser_parity_test.dart); qui stanno le correzioni
 // misurate sui documenti reali (tool/supplier_check.dart).
 
-import 'receipt_parser.dart' show normLine, tidyName;
+import 'receipt_parser.dart' show cfValid, normLine, tidyName, vatValid;
 
 /// Forme societarie: il nome che le contiene è la ragione sociale del fornitore.
 final _legalForm = RegExp(
@@ -170,4 +170,160 @@ double fixPosAmount(double pos, Iterable<double> docAmounts) {
     if (ok && diff > 0 && diff <= 3) return c;
   }
   return pos;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Codice fiscale: l'OCR lo spezza con uno spazio e scambia lettere e cifre (5↔S, 0↔O, 1↔I…).
+
+const _toLetter = {'0': 'O', '1': 'I', '2': 'Z', '4': 'A', '5': 'S', '6': 'G', '7': 'T', '8': 'B'};
+const _toDigit = {
+  'O': '0',
+  'D': '0',
+  'Q': '0',
+  'I': '1',
+  'L': '1',
+  'Z': '2',
+  'S': '5',
+  'G': '6',
+  'B': '8',
+  'T': '7',
+  'A': '4'
+};
+const _letterPos = {0, 1, 2, 3, 4, 5, 8, 11, 15};
+const _months = 'ABCDEHLMPRST';
+
+/// Rimette a posto un candidato di 16 caratteri; null se non torna il carattere di controllo.
+String? _fixCf(String c) {
+  if (c.length != 16) return null;
+  final b = StringBuffer();
+  for (var i = 0; i < 16; i++) {
+    final ch = c[i];
+    if (_letterPos.contains(i)) {
+      b.write(_toLetter[ch] ?? ch);
+    } else {
+      // cifre (le lettere dell'omocodia LMNPQRSTUV restano se non sono confusioni tipiche)
+      b.write(RegExp('[0-9]').hasMatch(ch) ? ch : (_toDigit[ch] ?? ch));
+    }
+  }
+  var s = b.toString();
+  if (!_months.contains(s[8])) return null;
+  if (cfValid(s)) return s;
+  // ultimo tentativo: solo il carattere di controllo letto male
+  for (final l in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')) {
+    final t = s.substring(0, 15) + l;
+    if (cfValid(t) && _similar(l, s[15])) return t;
+  }
+  return null;
+}
+
+bool _similar(String a, String b) =>
+    a == b ||
+    const {'O0', 'D0', 'Q0', 'I1', 'L1', 'Z2', 'S5', 'G6', 'B8', 'T7', 'OD', 'DO', 'OQ', 'QO'}.contains('$a$b');
+
+int _dist(String a, String b) {
+  var d = 0;
+  for (var i = 0; i < a.length && i < b.length; i++) {
+    if (a[i] != b[i]) d++;
+  }
+  return d + (a.length - b.length).abs();
+}
+
+/// Codice fiscale del documento. [current] è quello trovato dal riconoscimento della web app:
+/// si tiene se è valido, altrimenti si cercano nelle righe codici spezzati o letti male.
+/// Con [known] (persone già salvate) un codice che differisce di 1-2 caratteri diventa quello noto.
+/// Le tre lettere del cognome (o del nome) nel codice fiscale.
+String _cfPart(String w, {bool name = false}) {
+  final u = w.toUpperCase().replaceAll(RegExp('[^A-Z]'), '');
+  final cons = u.replaceAll(RegExp('[AEIOU]'), ''), voc = u.replaceAll(RegExp('[^AEIOU]'), '');
+  if (name && cons.length > 3) return cons[0] + cons[2] + cons[3];
+  return '$cons${voc}XXX'.substring(0, 3);
+}
+
+/// Vero se il codice fiscale sembra di chi ha emesso il documento (medico, titolare…).
+bool _ofSupplier(String cf, String supplier) {
+  final words = supplier.split(RegExp(r'\s+')).where((w) => w.length > 2).toList();
+  return words.any((w) => _cfPart(w) == cf.substring(0, 3)) &&
+      words.any((w) => _cfPart(w, name: true) == cf.substring(3, 6) || _cfPart(w) == cf.substring(3, 6));
+}
+
+({String? cf, bool certain}) refineCf(List<String> rawLines, String? current, bool currentCertain, List<String> known,
+    {String supplier = ''}) {
+  final okCurrent = current != null && cfValid(current);
+  if (okCurrent && currentCertain) return (cf: current, certain: true);
+  final found = <String>[];
+  final labeled = <String>[];
+  final label = RegExp(r'C\.?\s?F\b|CODICE\s*FISCALE|COD\.?\s*FISC|TESSERA|ASSISTITO|PAZIENTE', caseSensitive: false);
+  for (var i = 0; i < rawLines.length; i++) {
+    final up = rawLines[i].toUpperCase();
+    // pezzi della riga senza spazi e punteggiatura, anche uniti a coppie ("RSSMRA 80A01H501U")
+    final parts = up.split(RegExp(r'[^A-Z0-9]+')).where((x) => x.isNotEmpty).toList();
+    final cands = <String>{
+      ...parts,
+      for (var j = 0; j + 1 < parts.length; j++) parts[j] + parts[j + 1],
+      for (var j = 0; j + 2 < parts.length; j++) parts[j] + parts[j + 1] + parts[j + 2],
+    };
+    for (final c in cands) {
+      if (c.length < 16 || c.length > 17) continue;
+      for (final w in c.length == 16 ? [c] : [c.substring(0, 16), c.substring(1)]) {
+        // un codice fiscale comincia con 6 lettere (o cifre lette al posto di lettere)
+        if (!RegExp(r'^[A-Z0-9]{6}').hasMatch(w) || RegExp(r'^\d{6}').hasMatch(w)) continue;
+        final f = _fixCf(w);
+        if (f != null && !found.contains(f)) found.add(f);
+        if (f != null && (label.hasMatch(rawLines[i]) || (i > 0 && label.hasMatch(rawLines[i - 1])))) labeled.add(f);
+      }
+    }
+  }
+  if (found.isNotEmpty) {
+    final k = known.where(found.contains);
+    if (k.isNotEmpty) return (cf: k.first, certain: true);
+    final mine = labeled.where((c) => !_ofSupplier(c, supplier)).toList();
+    if (mine.isNotEmpty) return (cf: mine.last, certain: true);
+    if (labeled.isNotEmpty) return (cf: labeled.last, certain: false);
+    if (okCurrent) return (cf: current, certain: false);
+    return (cf: found.first, certain: false);
+  }
+  if (okCurrent) return (cf: current, certain: currentCertain);
+  if (current != null) {
+    // non valido: vicino a uno noto oppure scartato (spesso è testo qualsiasi lungo 16 caratteri)
+    for (final k in known) {
+      if (_dist(k, current) <= 2) return (cf: k, certain: false);
+    }
+  }
+  return (cf: null, certain: false);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Partita IVA letta con una cifra sbagliata (0↔9, 0↔8, 3↔8…): se una sola correzione torna, si usa quella.
+
+const _digitSwap = {
+  '0': '986',
+  '9': '04',
+  '8': '036',
+  '6': '085',
+  '3': '8',
+  '5': '6',
+  '1': '7',
+  '7': '1',
+  '4': '1',
+  '2': '7',
+};
+
+String refineVat(String vat, {Map<String, String> suppliers = const {}}) {
+  if (!RegExp(r'^\d{11}$').hasMatch(vat) || vatValid(vat)) return vat;
+  final ok = <String>{};
+  for (var i = 0; i < 11; i++) {
+    for (final d in (_digitSwap[vat[i]] ?? '').split('')) {
+      final t = vat.substring(0, i) + d + vat.substring(i + 1);
+      if (vatValid(t)) ok.add(t);
+    }
+  }
+  final known = ok.where(suppliers.containsKey);
+  if (known.length == 1) return known.first;
+  if (ok.length == 1) return ok.first;
+  // le partite IVA italiane cominciano quasi sempre con 0 o 1: un 9 o un 8 in testa è un 0 letto male
+  if (!'01'.contains(vat[0])) {
+    final lead = ok.where((t) => t[0] == '0').toList();
+    if (lead.length == 1) return lead.first;
+  }
+  return vat;
 }

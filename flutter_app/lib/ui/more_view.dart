@@ -1,22 +1,165 @@
+import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../data/backup.dart';
+import '../data/models.dart';
 import '../data/store.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Altro: aspetto dell'app e informazioni sull'archivio.
-class MoreView extends StatelessWidget {
+// Lavoro pesante (foto in base64, cifratura) in un isolate a parte, per non bloccare lo schermo.
+// Funzioni di primo livello: la chiusura non deve portarsi dietro lo stato del widget.
+Future<Uint8List> _makeBackup(List<Expense> expenses, List<Person> people, String pass) => Isolate.run(() {
+      var json = buildBackupJson(expenses, people, readImageFile);
+      if (pass.isNotEmpty) json = encryptBackup(json, pass);
+      return Uint8List.fromList(utf8.encode(json));
+    });
+
+Future<BackupContent> _openBackup(String text, String? pass) => Isolate.run(() => readBackup(text, password: pass));
+
+/// Altro: aspetto dell'app, archivio, backup e ripristino.
+class MoreView extends StatefulWidget {
   final Store store;
   const MoreView({super.key, required this.store});
 
   @override
+  State<MoreView> createState() => _MoreViewState();
+}
+
+class _MoreViewState extends State<MoreView> {
+  String? busy;
+
+  Store get store => widget.store;
+
+  void _say(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  /// Chiede una password. [create]: per un nuovo backup (facoltativa, almeno 8 caratteri).
+  Future<String?> _askPassword({required bool create, bool wrong = false}) {
+    final c = TextEditingController();
+    String? err = wrong ? 'Password errata, riprova' : null;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(create ? 'Proteggere il backup?' : 'Backup cifrato'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(create
+                ? 'Con una password il file è cifrato come nella web app: senza password nessuno può leggerlo. '
+                    'Se la dimentichi il backup non si apre più.'
+                : 'Scrivi la password usata quando hai salvato il backup.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: c,
+              autofocus: true,
+              obscureText: true,
+              decoration: InputDecoration(labelText: 'Password', errorText: err),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla')),
+            if (create) TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Senza password')),
+            FilledButton(
+              onPressed: () {
+                if (c.text.length < (create ? 8 : 1)) {
+                  set(() => err = create ? 'Almeno 8 caratteri' : 'Scrivi la password');
+                  return;
+                }
+                Navigator.pop(ctx, c.text);
+              },
+              child: Text(create ? 'Cifra e salva' : 'Apri'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _export() async {
+    if (store.expenses.isEmpty && store.people.isEmpty) return _say('Niente da salvare: l’archivio è vuoto');
+    final pass = await _askPassword(create: true);
+    if (pass == null) return;
+    setState(() => busy = 'Preparo il backup…');
+    try {
+      final bytes = await _makeBackup([...store.expenses], [...store.people], pass);
+      final d = DateTime.now();
+      final stamp = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final name = '730scan_backup_${pass.isNotEmpty ? 'cifrato_' : ''}$stamp.json';
+      if (mounted) setState(() => busy = 'Scegli dove salvarlo…');
+      final uri = await FilePicker.saveFile(fileName: name, bytes: bytes, mimeType: 'application/json');
+      if (uri != null) _say(pass.isNotEmpty ? 'Backup cifrato salvato' : 'Backup salvato');
+    } catch (e) {
+      _say('Backup non riuscito: $e');
+    } finally {
+      if (mounted) setState(() => busy = null);
+    }
+  }
+
+  Future<void> _import() async {
+    final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['json']);
+    if (files.isEmpty) return;
+    setState(() => busy = 'Leggo il backup…');
+    try {
+      final text = utf8.decode(await files.first.readAsBytes(), allowMalformed: true);
+      String? pass;
+      BackupContent? c;
+      var wrong = false;
+      while (c == null) {
+        try {
+          c = await _openBackup(text, pass);
+        } on NeedsPassword catch (e) {
+          if (mounted) setState(() => busy = null);
+          pass = await _askPassword(create: false, wrong: wrong || e.wrong);
+          if (pass == null) return;
+          wrong = true;
+          if (mounted) setState(() => busy = 'Decifro il backup…');
+        }
+      }
+      final content = c;
+      final fresh = content.expenses.where((e) => !store.expenses.any((x) => x.id == e.id)).length;
+      if (mounted) setState(() => busy = null);
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Ripristinare il backup?'),
+          content: Text('Nel file ci sono ${content.expenses.length} documenti e ${content.people.length} persone. '
+              '${fresh == content.expenses.length ? 'Verranno aggiunti tutti' : 'Verranno aggiunti i $fresh che mancano'}'
+              ' all’archivio; quelli già presenti restano come sono.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ripristina')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      setState(() => busy = 'Salvo i documenti…');
+      final (docs, ppl) = await store.importBackup(content);
+      _say('Aggiunti $docs documenti e $ppl persone');
+    } on FormatException catch (e) {
+      _say('Backup non leggibile: ${e.message}');
+    } catch (e) {
+      _say('Backup non leggibile: $e');
+    } finally {
+      if (mounted) setState(() => busy = null);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    Widget title(String t) =>
+        Text(t, style: TextStyle(fontFamily: fontHead, fontSize: 22, fontWeight: FontWeight.w600, color: p.ink));
     return ListView(padding: const EdgeInsets.all(12), children: [
       CardBox(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Aspetto',
-              style: TextStyle(fontFamily: fontHead, fontSize: 22, fontWeight: FontWeight.w600, color: p.ink)),
+          title('Aspetto'),
           const SizedBox(height: 10),
           PickChips<String>(
             items: const [('auto', 'Come il sistema'), ('light', 'Chiaro'), ('dark', 'Scuro')],
@@ -28,8 +171,38 @@ class MoreView extends StatelessWidget {
       const SizedBox(height: 12),
       CardBox(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Archivio',
-              style: TextStyle(fontFamily: fontHead, fontSize: 22, fontWeight: FontWeight.w600, color: p.ink)),
+          title('Backup e ripristino'),
+          const SizedBox(height: 6),
+          Text(
+              'Il file è lo stesso della web app: puoi salvare qui e aprire là, o il contrario. '
+              'Contiene documenti, foto e persone.',
+              style: TextStyle(color: p.muted)),
+          const SizedBox(height: 12),
+          if (busy != null)
+            Row(children: [
+              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(busy!)),
+            ])
+          else
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(
+                onPressed: _export,
+                icon: const Icon(Icons.save_alt, size: 18),
+                label: const Text('Salva backup'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _import,
+                icon: const Icon(Icons.restore, size: 18),
+                label: const Text('Ripristina da backup'),
+              ),
+            ]),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      CardBox(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          title('Archivio'),
           const SizedBox(height: 6),
           Text(
               '${store.expenses.length} documenti e ${store.people.length} persone, salvati solo su questo dispositivo.',
@@ -39,8 +212,7 @@ class MoreView extends StatelessWidget {
         ]),
       ),
       const SizedBox(height: 12),
-      const Notice(
-          'In arrivo nei prossimi passi: calcolo del 730, backup compatibile con la web app, export PDF e CSV.'),
+      const Notice('In arrivo nei prossimi passi: calcolo del 730, export PDF e CSV.'),
     ]);
   }
 }

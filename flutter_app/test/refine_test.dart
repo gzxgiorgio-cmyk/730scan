@@ -64,4 +64,29 @@ void main() {
     expect(sidewaysBoxes(boxes).length, 8);
     expect(sidewaysBoxes(boxes.skip(8).toList()), isEmpty);
   });
+
+  test('codice fiscale spezzato e letto male', () {
+    final r = refineCf(['CODICE FISCALE', 'RSSMRA 804O1H5O1U'], null, false, const []);
+    expect(r.cf, 'RSSMRA80A01H501U');
+  });
+  test('codice fiscale del medico scartato, si prende quello del paziente', () {
+    final r = refineCf(
+        ['Cod.Fisc VRDGPP 70C10L219Q', 'Sig.ra Lucia Bianchi', 'Cod.Fisc.BNCLCU 85T5OF2O5R'], null, false, const [],
+        supplier: 'Giuseppe Verdi');
+    expect(r.cf, 'BNCLCU85T50F205R');
+  });
+  test('testo qualsiasi lungo 16 caratteri non è un codice fiscale', () {
+    expect(refineCf(['PAGAMENTO CONTANTE 0,19'], 'ENTOCONTANTE019I', false, const []).cf, isNull);
+  });
+  test('partita IVA con il primo 0 letto 9', () {
+    expect(refineVat('91798780035'), '01798780035');
+    expect(refineVat('02332870035'), '02332870035');
+  });
+  test('avviso pagoPA: la data è la scadenza', () {
+    final an = analyze(
+        'AVVISO DI PAGAMENTO pagoPA\nENTE CREDITORE  Cod.Fiscale  01234567890\n21,15Euro  entroll 20/08/2026\n'
+        'BANCHE E ALTRI CANALI  RATA UNICA  entroil 20/08/2026',
+        year: 2026);
+    expect(an.note, contains('scadenza'));
+  });
 }

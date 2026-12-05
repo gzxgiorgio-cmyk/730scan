@@ -54,8 +54,11 @@ class _ScanPanelState extends State<ScanPanel> {
       });
       if (!mounted) return;
       final known = widget.store.people.map((p) => p.cf).where((cf) => cf.isNotEmpty).toList();
-      final an =
-          analyze(out.text, known: known, year: widget.fiscalYear, posText: out.sideText.isEmpty ? null : out.sideText);
+      final an = analyze(out.text,
+          known: known,
+          year: widget.fiscalYear,
+          posText: out.sideText.isEmpty ? null : out.sideText,
+          suppliers: widget.store.suppliersByVat);
       final parsed = an.parsed;
       final now = DateTime.now();
       widget.onRead(
@@ -69,9 +72,9 @@ class _ScanPanelState extends State<ScanPanel> {
           amount: an.amount ?? 0,
           deductible: an.deductible,
           nonDeductible: parsed.nonDeductible,
-          cf: parsed.cf ?? '',
+          cf: an.cf ?? '',
           supplier: an.supplier,
-          supplierVat: parsed.supplierVat,
+          supplierVat: an.vat,
           summary: parsed.summary,
           rawText: out.text,
           imageFile: widget.imagePath,

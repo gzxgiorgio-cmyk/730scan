@@ -100,8 +100,12 @@ class _VerifyPanelState extends State<VerifyPanel> {
     }
   }
 
-  Analysis _analyze({String? forcedType}) =>
-      analyze(e.rawText, known: known, year: fiscalYear, forcedType: forcedType, posText: posText);
+  Analysis _analyze({String? forcedType}) => analyze(e.rawText,
+      known: known,
+      year: fiscalYear,
+      forcedType: forcedType,
+      posText: posText,
+      suppliers: store.suppliersByVat..remove(e.supplierVat));
 
   @override
   void dispose() {
