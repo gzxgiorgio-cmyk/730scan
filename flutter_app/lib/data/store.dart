@@ -230,7 +230,9 @@ class Store extends ChangeNotifier {
       docs++;
     }
     for (final pr in c.profiles) {
-      profiles.putIfAbsent(pr.year, () => pr); // come la web app: non sovrascrive l'anno già presente
+      // come la web app non sovrascrive un anno già compilato; uno vuoto (aperto ma mai riempito) sì
+      final have = profiles[pr.year];
+      if (have == null || replace || have.isBlank) profiles[pr.year] = pr;
     }
     for (final p in c.people) {
       final i = people.indexWhere((x) => x.cf == p.cf);

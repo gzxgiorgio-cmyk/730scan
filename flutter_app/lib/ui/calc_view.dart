@@ -194,7 +194,20 @@ class _CalcViewState extends State<CalcView> {
     ];
     final results = <Widget>[
       _resultCard(p, run),
-      if (run != null && run.has) ...[const SizedBox(height: 10), _schemaCard(p, run)]
+      const SizedBox(height: 10),
+      if (run != null && run.has)
+        _schemaCard(p, run)
+      else
+        CardBox(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _title('Sviluppo del calcolo (730-3)', p),
+            const SizedBox(height: 6),
+            Text(
+                'Il prospetto rigo per rigo compare appena c’è un reddito: carica la CU in PDF o scrivi il reddito '
+                'in «Dati di quest’anno».',
+                style: TextStyle(color: p.muted, fontSize: 13.5)),
+          ]),
+        ),
     ];
     if (widget.wide) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -571,6 +584,7 @@ class _CalcViewState extends State<CalcView> {
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           tilePadding: EdgeInsets.zero,
+          initiallyExpanded: true,
           title: _title('Sviluppo del calcolo (730-3)', p),
           childrenPadding: EdgeInsets.zero,
           children: [

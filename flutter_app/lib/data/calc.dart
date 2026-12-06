@@ -63,6 +63,12 @@ class CalcProfile {
     return d.isFinite && d > 0 ? d : 0;
   }
 
+  /// Profilo mai compilato: nessun reddito, nessuna CU, nessun valore diverso da quelli di partenza o riportati.
+  bool get isBlank =>
+      cu == null &&
+      calcFields.every((k) =>
+          carriedFields.contains(k) && carried.isNotEmpty || f[k] == null || f[k] == '' || f[k] == calcDefaults[k]);
+
   Map<String, Object?> toJson() => {
         'year': year,
         'f': f,
