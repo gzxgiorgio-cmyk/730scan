@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/models.dart';
@@ -12,6 +11,7 @@ import 'more_view.dart';
 import 'people_view.dart';
 import 'report_view.dart';
 import 'scan_panel.dart';
+import 'pick.dart';
 import 'theme.dart';
 import 'verify_panel.dart';
 
@@ -80,8 +80,8 @@ class _AppShellState extends State<AppShell> {
     String? path;
     try {
       if (src == 'file') {
-        final f = await FilePicker.pickFile(
-            type: FileType.custom, allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic']);
+        final picked = await pickAny(const ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic']);
+        final f = picked.isEmpty ? null : picked.first;
         if (f != null) {
           path = f.path;
           if (path == null) {

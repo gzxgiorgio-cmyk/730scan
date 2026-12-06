@@ -15,6 +15,7 @@ import '../data/report.dart';
 import '../data/store.dart';
 import '../ocr/ocr_service.dart';
 import 'format.dart';
+import 'pick.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -171,13 +172,15 @@ class _TsCheckCardState extends State<TsCheckCard> {
   final results = <({String name, TsList? list, String? err})>[];
 
   Future<void> _pick() async {
-    final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['csv', 'xlsx']);
+    final files = await pickAny(const ['csv', 'xlsx'], multiple: true);
     if (files.isEmpty) return;
     final out = <({String name, TsList? list, String? err})>[];
     for (final f in files) {
       try {
         final bytes = await f.readAsBytes();
-        final list = RegExp(r'\.xlsx$', caseSensitive: false).hasMatch(f.name)
+        // Excel (.xlsx) è uno zip: comincia con "PK", qualunque sia il nome del file
+        final isXlsx = bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B;
+        final list = isXlsx
             ? parseTsSheet(readXlsxRows(bytes), f.name)
             : parseTsCsv(utf8.decode(bytes, allowMalformed: true), f.name);
         out.add(list == null
@@ -195,6 +198,13 @@ class _TsCheckCardState extends State<TsCheckCard> {
     setState(() => results
       ..clear()
       ..addAll(out));
+    if (mounted) {
+      final ok = out.where((r) => r.list != null).length;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ok == 0
+              ? 'Il file scelto non è un elenco di spese sanitarie'
+              : 'Confronto pronto: lo trovi nel riquadro «Controllo con il 730 precompilato»')));
+    }
   }
 
   @override

@@ -9,6 +9,7 @@ import '../data/backup.dart';
 import '../data/calc.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import 'pick.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -107,8 +108,9 @@ class _MoreViewState extends State<MoreView> {
   }
 
   Future<void> _import() async {
-    final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['json']);
-    if (picked == null) return;
+    final files = await pickAny(const ['json']);
+    if (files.isEmpty) return;
+    final picked = files.first;
     setState(() => busy = 'Leggo il backup…');
     try {
       final text = utf8.decode(await picked.readAsBytes(), allowMalformed: true);

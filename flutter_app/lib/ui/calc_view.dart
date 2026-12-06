@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../core/calc/sim730.dart';
@@ -13,6 +12,7 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../ocr/pdf_reader.dart';
 import 'format.dart';
+import 'pick.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -96,8 +96,9 @@ class _CalcViewState extends State<CalcView> {
   // ------------------------------------------------------------------ CU
 
   Future<void> _loadCu() async {
-    final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
-    if (picked == null) return;
+    final files = await pickAny(const ['pdf']);
+    if (files.isEmpty) return;
+    final picked = files.first;
     setState(() {
       readingCu = true;
       cuMsg = '';
