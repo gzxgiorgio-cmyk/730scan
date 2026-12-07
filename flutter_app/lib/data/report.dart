@@ -18,6 +18,9 @@ class YearReport {
   final Map<String, Tally> det = {}; // rigo → netto
   final Map<String, Tally> ded = {};
   final Map<String, Map<String, Tally>> byPerson = {}; // cf → rigo → netto
+
+  /// Righi detraibili e deducibili insieme (per la riga del totale).
+  Map<String, Tally> get byCategory => {...det, ...ded};
   double detTotal = 0, dedTotal = 0, spent = 0, notAdmitted = 0, refunded = 0, toClassify = 0, refundedDet = 0;
 
   /// [cat]: solo un rigo; [total]: somma il totale speso invece dell'importo ammesso (netto dei rimborsi).

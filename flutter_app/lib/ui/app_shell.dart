@@ -181,7 +181,7 @@ class _AppShellState extends State<AppShell> {
   Widget _narrow(BuildContext context) {
     final p = context.pal;
     final body = switch (tab) {
-      1 => ReportView(store: store, year: year),
+      1 => ReportView(store: store, year: year, onOpen: _open),
       2 => PeopleView(store: store, year: year),
       3 => MoreView(store: store),
       4 => CalcView(key: ValueKey('calc$year'), store: store, year: year, onOpenPeople: () => setState(() => tab = 2)),
@@ -275,7 +275,14 @@ class _AppShellState extends State<AppShell> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),
-              child: ReportView(store: store, year: year, wide: true)),
+              child: ReportView(
+                  store: store,
+                  year: year,
+                  wide: true,
+                  onOpen: (e) {
+                    setState(() => tab = 0);
+                    _open(e);
+                  })),
         ),
       2 => Align(
           alignment: Alignment.topCenter,

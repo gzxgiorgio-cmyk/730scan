@@ -258,4 +258,13 @@ void main() {
             await t.pumpAndSettle();
             await t.drag(find.byType(ListView).first, const Offset(0, -4000));
           }));
+  testWidgets(
+      'telefono: report, documenti di ogni rigo',
+      (t) => _shot(t, 'telefono_3c_report_dettaglio', _app(AppShell(store: store)), phone, 2, act: () async {
+            await t.tap(find.text('Report'));
+            await t.pumpAndSettle();
+            await t.scrollUntilVisible(find.text('Mostra tutti i documenti'), 200);
+            await t.tap(find.text('Mostra tutti i documenti'));
+            await t.pumpAndSettle();
+          }));
 }
