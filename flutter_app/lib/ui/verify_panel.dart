@@ -704,7 +704,24 @@ class _VerifyPanelState extends State<VerifyPanel> {
       const SizedBox(height: 10),
       CardBox(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          row('Persona', who == null ? e.cf : '${who.label} · ${e.cf}'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 120, child: Text('Persona', style: TextStyle(color: p.muted, fontSize: 13.5))),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (who != null) Text(who.label, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+                  if (e.cf.isEmpty)
+                    const Text('—')
+                  else
+                    CfText(e.cf,
+                        style: who == null
+                            ? const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)
+                            : TextStyle(fontSize: 13, color: p.muted)),
+                ]),
+              ),
+            ]),
+          ),
           row('P.IVA fornitore', e.supplierVat, mono: true),
           if (e.summary.isNotEmpty) row('Sunto', e.summary),
           if (e.posAmount != null) row('Scontrino POS', '${euro(e.posAmount!)} €', mono: true),

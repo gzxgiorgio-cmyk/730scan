@@ -160,7 +160,7 @@ class _ReportViewState extends State<ReportView> {
                                 ? store.personByCf(k)!.name
                                 : 'Senza nome'),
                         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                    if (k.isNotEmpty) Text(k, style: TextStyle(fontFamily: fontMono, fontSize: 12, color: p.muted)),
+                    if (k.isNotEmpty) CfText(k, style: TextStyle(fontSize: 12, color: p.muted)),
                   ]),
                 ),
                 Money(r.personTotal(k), size: 16),

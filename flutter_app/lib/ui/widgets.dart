@@ -256,3 +256,18 @@ class Notice extends StatelessWidget {
     );
   }
 }
+
+/// Codice fiscale su una riga sola: se non ci sta, il testo si rimpicciolisce invece di andare a capo.
+class CfText extends StatelessWidget {
+  final String cf;
+  final TextStyle? style;
+  const CfText(this.cf, {super.key, this.style});
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child:
+            Text(cf, maxLines: 1, softWrap: false, style: (style ?? const TextStyle()).copyWith(fontFamily: fontMono)),
+      );
+}

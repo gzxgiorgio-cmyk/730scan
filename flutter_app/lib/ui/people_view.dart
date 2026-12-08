@@ -63,7 +63,7 @@ class _PeopleViewState extends State<PeopleView> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: Text(x.cf, style: const TextStyle(fontFamily: fontMono, fontSize: 18)),
+          title: CfText(x.cf, style: const TextStyle(fontSize: 18)),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               TextField(controller: n, decoration: const InputDecoration(labelText: 'Nome')),
@@ -192,11 +192,16 @@ class _PeopleViewState extends State<PeopleView> {
                 title: Text(x.name.isEmpty ? 'Senza nome' : x.name,
                     style: TextStyle(fontWeight: FontWeight.w600, color: x.name.isEmpty ? p.muted : p.ink)),
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                    '${x.cf}${x.rel.isEmpty ? '' : ' · ${relLabels[x.rel]}'}${x.dis ? ' · disabilità' : ''}'
-                    '${x.rel == 'fig' && x.quota == 50 ? ' · 50%' : ''}',
-                    style: TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.muted),
-                  ),
+                  CfText(x.cf, style: TextStyle(fontSize: 12.5, color: p.muted)),
+                  if (x.rel.isNotEmpty || x.dis)
+                    Text(
+                      [
+                        if (x.rel.isNotEmpty) relLabels[x.rel],
+                        if (x.dis) 'disabilità',
+                        if (x.rel == 'fig' && x.quota == 50) '50%',
+                      ].join(' · '),
+                      style: TextStyle(fontSize: 12.5, color: p.muted),
+                    ),
                   if (x.rel == 'fig') Text(figlioSpiegazione(x, year), style: TextStyle(fontSize: 12, color: p.muted)),
                 ]),
                 trailing: Column(
