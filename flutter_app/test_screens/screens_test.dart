@@ -237,17 +237,17 @@ void main() {
           act: () => t.tap(find.text('Calcolo'))));
   testWidgets(
       'telefono: calcolo 730, grafico',
-      (t) => _shot(t, 'telefono_9b_calcolo_grafico', _app(AppShell(store: store)), phone, 2, act: () async {
+      (t) => _shot(t, 'telefono_9b_calcolo_anno', _app(AppShell(store: store)), phone, 2, act: () async {
             await t.tap(find.text('Calcolo'));
             await t.pumpAndSettle();
-            await t.drag(find.byType(ListView).first, const Offset(0, -560));
+            await t.drag(find.byType(ListView).first, const Offset(0, -620));
           }));
   testWidgets(
       'telefono: calcolo 730, dati',
-      (t) => _shot(t, 'telefono_9c_calcolo_dati', _app(AppShell(store: store)), phone, 2, act: () async {
+      (t) => _shot(t, 'telefono_9c_calcolo_simulazione', _app(AppShell(store: store)), phone, 2, act: () async {
             await t.tap(find.text('Calcolo'));
             await t.pumpAndSettle();
-            await t.drag(find.byType(ListView).first, const Offset(0, -2600));
+            await t.drag(find.byType(ListView).first, const Offset(0, -1500));
           }));
   testWidgets('PC: calcolo 730',
       (t) => _shot(t, 'pc_4_calcolo', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Calcolo 730'))));
@@ -266,5 +266,12 @@ void main() {
             await t.scrollUntilVisible(find.text('Mostra tutti i documenti'), 200);
             await t.tap(find.text('Mostra tutti i documenti'));
             await t.pumpAndSettle();
+          }));
+  testWidgets(
+      'telefono: calcolo 730, grafico',
+      (t) => _shot(t, 'telefono_9d_calcolo_grafico', _app(AppShell(store: store)), phone, 2, act: () async {
+            await t.tap(find.text('Calcolo'));
+            await t.pumpAndSettle();
+            await t.drag(find.byType(ListView).first, const Offset(0, -2200));
           }));
 }

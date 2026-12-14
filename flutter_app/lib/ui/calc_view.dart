@@ -178,79 +178,117 @@ class _CalcViewState extends State<CalcView> {
 
   // ------------------------------------------------------------------ interfaccia
 
+  final _k1 = GlobalKey(), _k2 = GlobalKey(), _k3 = GlobalKey();
+  bool? recurOpen; // null: aperto solo se ci sono dati da controllare o da inserire
+
+  void _goTo(GlobalKey k) {
+    final c = k.currentContext;
+    if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final run = runCalc(store.expenses, store.people, prof, widget.year, person: person);
-    final inputs = <Widget>[
-      _header(p),
-      const SizedBox(height: 10),
-      _familyCard(p, run),
-      const SizedBox(height: 10),
-      _cuCard(p),
-      const SizedBox(height: 10),
-      _yearCard(p),
-      const SizedBox(height: 10),
-      _recurringCard(p),
+    final pending = prof.pendingCarried.isNotEmpty;
+    final hasIncome =
+        prof.number('s-income') + prof.number('s-altri') + prof.number('s-terr') + prof.number('s-faba') > 0;
+    final step1 = <Widget>[
+      _stepHead(p, 1, 'Dati che si ripetono', 'Famiglia, immobili, rate, addizionali: passano all’anno dopo',
+          done: !pending, key: _k1),
+      _recurringSection(p, run),
     ];
-    final results = <Widget>[
-      _resultCard(p, run),
-      const SizedBox(height: 10),
-      if (run != null && run.has)
-        _schemaCard(p, run)
-      else
-        CardBox(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _title('Sviluppo del calcolo (730-3)', p),
-            const SizedBox(height: 6),
-            Text(
-                'Il prospetto rigo per rigo compare appena c’è un reddito: carica la CU in PDF o scrivi il reddito '
-                'in «Dati di quest’anno».',
-                style: TextStyle(color: p.muted, fontSize: 13.5)),
-          ]),
-        ),
+    final step2 = <Widget>[
+      _stepHead(p, 2, 'Dati di quest’anno', 'Dalla CU in PDF o scritti a mano', done: hasIncome, key: _k2),
+      _thisYearSection(p),
     ];
+    final step3 = <Widget>[
+      _stepHead(p, 3, 'Simulazione del 730', 'Con le spese dei documenti dell’anno',
+          done: run != null && run.has, key: _k3),
+      ..._simulation(p, run),
+    ];
+    final top = _header(p, run, pending, hasIncome);
     if (widget.wide) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: ListView(padding: const EdgeInsets.all(14), children: inputs)),
-        Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(0, 14, 14, 14), children: results)),
+        Expanded(
+          flex: 5,
+          child: ListView(padding: const EdgeInsets.all(14), children: [
+            top,
+            const SizedBox(height: 14),
+            ...step1,
+            const SizedBox(height: 18),
+            ...step2,
+          ]),
+        ),
+        Expanded(
+          flex: 6,
+          child: ListView(padding: const EdgeInsets.fromLTRB(0, 14, 14, 14), children: step3),
+        ),
       ]);
     }
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      ...inputs.take(2),
-      const SizedBox(height: 10),
-      ...results,
-      const SizedBox(height: 10),
-      ...inputs.skip(2),
+    return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 28), children: [
+      top,
+      const SizedBox(height: 14),
+      ...step1,
+      const SizedBox(height: 18),
+      ...step2,
+      const SizedBox(height: 18),
+      ...step3,
     ]);
   }
+
+  /// Intestazione di un passo: numero nel cerchio (spunta quando è a posto), titolo, sottotitolo.
+  Widget _stepHead(Palette p, int n, String title, String sub, {required bool done, Key? key}) => Padding(
+        key: key,
+        padding: const EdgeInsets.only(bottom: 8, left: 2),
+        child: Row(children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: done ? p.primary : p.surface,
+              border: Border.all(color: p.primary, width: 2),
+            ),
+            child: done
+                ? Icon(Icons.check, size: 17, color: p.onPrimary)
+                : Text('$n', style: TextStyle(fontWeight: FontWeight.w700, color: p.primary)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  style: TextStyle(fontFamily: fontHead, fontSize: 19, fontWeight: FontWeight.w600, color: p.ink)),
+              Text(sub, style: TextStyle(color: p.muted, fontSize: 12.5)),
+            ]),
+          ),
+        ]),
+      );
 
   Widget _title(String t, Palette p) =>
       Text(t, style: TextStyle(fontFamily: fontHead, fontSize: 21, fontWeight: FontWeight.w600, color: p.ink));
 
-  Widget _header(Palette p) {
-    final pending = prof.pendingCarried;
+  Widget _header(Palette p, CalcRun? run, bool pending, bool hasIncome) {
+    Widget chip(int n, String label, bool ok, GlobalKey k) => ActionChip(
+          avatar: Icon(ok ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: 18, color: ok ? p.primary : (n == 1 && pending ? p.accent : p.muted)),
+          label: Text(label),
+          onPressed: () => _goTo(k),
+        );
+    final ben = run?.s.totale;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Calcolo 730 · redditi ${widget.year}',
           style: TextStyle(fontFamily: fontHead, fontSize: 24, fontWeight: FontWeight.w600, color: p.ink)),
       Text('Stima indicativa, con le regole del 730/${widget.year + 1}.',
           style: TextStyle(color: p.muted, fontSize: 13)),
-      if (pending.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Notice('Ho riportato dal ${prof.carried} i dati che si ripetono (segnati con ↻): terreni, fabbricati, rate, '
-            'regione, aliquote. Controllali; reddito, ritenute e acconti vanno inseriti di nuovo o presi dalla CU.'),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => setState(() {
-              prof.reviewed.addAll(carriedFields);
-              store.saveProfile(prof);
-            }),
-            icon: const Icon(Icons.done_all, size: 18),
-            label: const Text('Confermo i dati riportati'),
-          ),
-        ),
-      ],
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        chip(1, pending ? 'Ricorrenti da controllare' : 'Ricorrenti', !pending, _k1),
+        chip(2, 'Quest’anno', hasIncome, _k2),
+        chip(3, ben != null && run!.has ? 'Simulazione · risparmio ${euro(ben)}' : 'Simulazione',
+            run != null && run.has, _k3),
+      ]),
     ]);
   }
 
@@ -382,8 +420,8 @@ class _CalcViewState extends State<CalcView> {
 
   Widget _yearCard(Palette p) => CardBox(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Kicker('Dati di quest’anno', color: p.primary),
-          Text('Vanno inseriti ogni anno, o presi dalla CU.', style: TextStyle(color: p.muted, fontSize: 13)),
+          Kicker('Redditi e trattenute', color: p.primary),
+          Text('Si compilano dalla CU, o scrivili a mano.', style: TextStyle(color: p.muted, fontSize: 13)),
           const SizedBox(height: 10),
           _two(_numField('s-income', 'Reddito da lavoro o pensione (EUR)', hint: 'Es. 32000'),
               _numField('s-days', 'Giorni di lavoro o pensione', hint: '365', integer: true)),
@@ -405,8 +443,8 @@ class _CalcViewState extends State<CalcView> {
     final info = rateInfo(rate.text, widget.year);
     return CardBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Kicker('↻ Dati che si ripetono ogni anno', color: p.primary),
-        Text('Passano in automatico all’anno dopo.', style: TextStyle(color: p.muted, fontSize: 13)),
+        Kicker('Reddito, immobili, rate e addizionali', color: p.primary),
+        Text('I campi con ↻ passano in automatico all’anno dopo.', style: TextStyle(color: p.muted, fontSize: 13)),
         const SizedBox(height: 10),
         const FieldLabel('↻ Tipo di reddito principale'),
         PickChips<String>(
@@ -459,6 +497,18 @@ class _CalcViewState extends State<CalcView> {
                 : _numField('s-areg', 'Regionale fissa (%)', hint: 'Es. 1,73', carried: true),
             _numField('s-acom', 'Comunale (%)', hint: 'Es. 0,8', carried: true)),
         _switch('s-round', 'Arrotonda all’euro come il modello 730'),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.tonalIcon(
+            onPressed: () => setState(() {
+              prof.reviewed.addAll(carriedFields);
+              store.saveProfile(prof);
+              recurOpen = false;
+            }),
+            icon: const Icon(Icons.check, size: 18),
+            label: const Text('Fatto'),
+          ),
+        ),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: const Text('Regole applicate a questo anno', style: TextStyle(fontSize: 14)),
@@ -472,6 +522,182 @@ class _CalcViewState extends State<CalcView> {
         ),
       ]),
     );
+  }
+
+  bool get _recurEmpty =>
+      prof.text('s-rate').trim().isEmpty &&
+      prof.number('s-terr') == 0 &&
+      prof.number('s-faba') == 0 &&
+      prof.number('s-fabm') == 0 &&
+      prof.number('s-areg') == 0 &&
+      prof.number('s-acom') == 0 &&
+      prof.text('s-reg').isEmpty;
+
+  /// Passo 1: famiglia e dati ricorrenti; quando sono a posto si mostra solo il riepilogo.
+  Widget _recurringSection(Palette p, CalcRun? run) {
+    final pending = prof.pendingCarried;
+    final openNow = recurOpen ?? (pending.isNotEmpty || _recurEmpty);
+    final notice = pending.isEmpty
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Notice('Ho riportato dal ${prof.carried} i dati che si ripetono: controlla i campi segnati a '
+                'sinistra e tocca «Fatto».'),
+          );
+    if (openNow) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (notice != null) notice,
+        _familyCard(p, run),
+        const SizedBox(height: 10),
+        _recurringCard(p),
+      ]);
+    }
+    const kinds = {
+      'dipendente': 'Lavoro dipendente',
+      'pensione': 'Pensione',
+      'assimilato': 'Assimilati',
+      'nessuno': 'Altro'
+    };
+    final fam = familyFromPeople(store.people.map(famPerson).toList(), widget.year);
+    final rate = parseRate(prof.text('s-rate'), widget.year);
+    final items = <(IconData, String)>[
+      (
+        Icons.work_outline,
+        '${kinds[prof.text('s-kind')] ?? 'Reddito'}${prof.flag('s-det') ? ' · tempo determinato' : ''}'
+      ),
+      if (prof.number('s-terr') > 0) (Icons.grass, 'Terreni ${euro(prof.number('s-terr'))}'),
+      if (prof.number('s-fabm') > 0) (Icons.home_outlined, 'Prima casa ${euro(prof.number('s-fabm'))}'),
+      if (prof.number('s-faba') > 0) (Icons.apartment, 'Altri immobili ${euro(prof.number('s-faba'))}'),
+      if (rate.isNotEmpty) (Icons.construction, '${rate.length} ${rate.length == 1 ? 'rata' : 'rate'} di lavori'),
+      (
+        Icons.account_balance_outlined,
+        prof.text('s-reg') == 'piemonte'
+            ? 'Regionale Piemonte'
+            : 'Regionale ${prof.number('s-areg') == 0 ? '—' : '${_plain(prof.number('s-areg')).replaceAll('.', ',')}%'}'
+      ),
+      (
+        Icons.location_city,
+        'Comunale ${prof.number('s-acom') == 0 ? '—' : '${_plain(prof.number('s-acom')).replaceAll('.', ',')}%'}'
+      ),
+    ];
+    return CardBox(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.family_restroom, size: 20, color: p.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              fam == null
+                  ? 'Nessun dichiarante indicato'
+                  : '${store.personByCf(fam.dich.cf)?.label ?? fam.dich.cf}'
+                      '${fam.coniuge ? ' · coniuge a carico' : ''}'
+                      '${fam.figliTot > 0 ? ' · ${fam.figliTot} ${fam.figliTot == 1 ? 'figlio' : 'figli'}' : ''}'
+                      '${fam.altri > 0 ? ' · ${fam.altri} ascendent${fam.altri == 1 ? 'e' : 'i'}' : ''}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (ic, t) in items)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(20)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(ic, size: 15, color: p.primary),
+                const SizedBox(width: 6),
+                Text(t, style: TextStyle(fontSize: 13, color: p.ink)),
+              ]),
+            ),
+        ]),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => setState(() => recurOpen = true),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Modifica'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// Passo 2: CU e redditi dell'anno.
+  Widget _thisYearSection(Palette p) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _cuCard(p),
+        const SizedBox(height: 10),
+        _yearCard(p),
+      ]);
+
+  /// Riquadro con un numero importante.
+  Widget _tile(Palette p, String label, double v, {Color? color, Color? bg, String? sub}) => Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: bg ?? p.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: bg == null ? p.line : Colors.transparent),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(color: color == null ? p.muted : color.withValues(alpha: 0.85), fontSize: 12.5)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Money(v, size: 24, color: color ?? p.ink),
+          ),
+          if (sub != null)
+            Text(sub, style: TextStyle(color: color == null ? p.muted : color.withValues(alpha: 0.85), fontSize: 11.5)),
+        ]),
+      );
+
+  /// Passo 3: numeri principali, grafico, dettaglio e prospetto 730-3.
+  List<Widget> _simulation(Palette p, CalcRun? run) {
+    if (run == null) {
+      return [
+        const CardBox(child: Text('Nessun documento con un rigo del 730 per questo anno, e nessun reddito inserito.')),
+      ];
+    }
+    final n = run.s;
+    final out = <Widget>[];
+    if (run.has) {
+      final ex = n.ex!;
+      final saldo = ex.saldo;
+      final tiles = [
+        ex.completo
+            ? _tile(p, saldo > 0 ? 'Da versare con il 730' : 'A rimborso con il 730', saldo.abs(),
+                color: p.onPrimary, bg: p.primary, sub: 'IRPEF e addizionali, meno ritenute e acconti')
+            : _tile(p, 'IRPEF e addizionali dovute', ex.dovuto,
+                color: p.onPrimary, bg: p.primary, sub: 'Inserisci le ritenute per vedere il saldo'),
+        _tile(p, 'Risparmio grazie alle spese', n.totale ?? 0, color: p.primary, bg: p.tint),
+        _tile(p, 'IRPEF netta senza spese', n.nettaSenza ?? 0),
+        _tile(p, 'IRPEF netta con le spese', n.nettaCon ?? 0),
+      ];
+      out.add(LayoutBuilder(builder: (context, box) {
+        final cols = box.maxWidth >= 640 ? 4 : 2;
+        final w = (box.maxWidth - 10 * (cols - 1)) / cols;
+        return Wrap(spacing: 10, runSpacing: 10, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+      }));
+      out.add(const SizedBox(height: 12));
+    } else {
+      out.addAll([
+        const Notice('Per il risparmio e il saldo serve il reddito (passo 2). Intanto vedi detrazioni e spese.'),
+        const SizedBox(height: 10),
+      ]);
+    }
+    out.add(_resultCard(p, run));
+    out.add(const SizedBox(height: 10));
+    out.add(run.has
+        ? _schemaCard(p, run)
+        : CardBox(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _title('Sviluppo del calcolo (730-3)', p),
+              const SizedBox(height: 6),
+              Text('Il prospetto rigo per rigo compare appena c’è un reddito.',
+                  style: TextStyle(color: p.muted, fontSize: 13.5)),
+            ]),
+          ));
+    return out;
   }
 
   Widget _resultCard(Palette p, CalcRun? run) {
@@ -495,7 +721,7 @@ class _CalcViewState extends State<CalcView> {
       if (run.s.rows.isNotEmpty) const SizedBox(height: 10),
       CardBox(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _title('Risultato', p),
+          _title('Detrazioni e deduzioni', p),
           for (final t in notes) ...[const SizedBox(height: 6), Notice(t)],
           const SizedBox(height: 8),
           for (final r in n.rows)
@@ -535,16 +761,7 @@ class _CalcViewState extends State<CalcView> {
             ])
               if (v > 0) SumLine(l, v),
             SumLine('Totale detrazioni di base', n.base!.totale, strong: true),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: _big('IRPEF netta senza spese', n.nettaSenza ?? 0, p.ink)),
-              Expanded(child: _big('IRPEF netta con le tue spese', n.nettaCon ?? 0, p.ink)),
-            ]),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(child: _big('Beneficio delle spese', n.totale ?? 0, p.primary)),
-              Expanded(child: _big('IRPEF lorda dopo deduzioni', n.imposta ?? 0, p.ink)),
-            ]),
+            SumLine('IRPEF lorda dopo le deduzioni', n.imposta ?? 0),
             if (n.capped)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -572,11 +789,6 @@ class _CalcViewState extends State<CalcView> {
       ),
     ]);
   }
-
-  Widget _big(String label, double v, Color color) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(color: context.pal.muted, fontSize: 12.5)),
-        Money(v, size: 22, color: color),
-      ]);
 
   Widget _schemaCard(Palette p, CalcRun run) {
     final secs = schema730(run, prof, widget.year, all: showAll);
