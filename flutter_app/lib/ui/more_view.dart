@@ -194,6 +194,14 @@ class _MoreViewState extends State<MoreView> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           title('Aspetto'),
           const SizedBox(height: 10),
+          const FieldLabel('Stile'),
+          PickChips<String>(
+            items: const [('classico', 'Classico'), ('registro', 'Registro')],
+            selected: store.style,
+            onPick: store.setStyle,
+          ),
+          const SizedBox(height: 12),
+          const FieldLabel('Tema'),
           PickChips<String>(
             items: const [('auto', 'Come il sistema'), ('light', 'Chiaro'), ('dark', 'Scuro')],
             selected: store.look,
@@ -202,7 +210,7 @@ class _MoreViewState extends State<MoreView> {
           const SizedBox(height: 12),
           const FieldLabel('Colore principale'),
           Wrap(spacing: 10, runSpacing: 8, children: [
-            for (final en in Palette.accents.entries)
+            for (final en in Palette.accentsFor(store.style).entries)
               Tooltip(
                 message: en.value.$3,
                 child: Semantics(
@@ -238,7 +246,7 @@ class _MoreViewState extends State<MoreView> {
             selected: store.textSize,
             onPick: store.setTextSize,
           ),
-          if (store.look != 'auto' || store.accent != 'teal' || store.textSize != 'm')
+          if (store.look != 'auto' || store.accent != 'teal' || store.textSize != 'm' || store.style != 'classico')
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -246,6 +254,7 @@ class _MoreViewState extends State<MoreView> {
                   await store.setLook('auto');
                   await store.setAccent('teal');
                   await store.setTextSize('m');
+                  await store.setStyle('classico');
                 },
                 child: const Text('Ripristina l’aspetto originale'),
               ),

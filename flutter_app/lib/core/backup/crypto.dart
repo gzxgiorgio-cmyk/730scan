@@ -168,13 +168,28 @@ final Uint8List _sbox = () {
 
 int _xt(int b) => ((b << 1) ^ ((b & 0x80) != 0 ? 0x1b : 0)) & 0xff;
 
+/// Tabelle di AES che uniscono SubBytes, ShiftRows e MixColumns: una lettura per byte e per giro.
+final List<Uint32List> _te = () {
+  final t = List.generate(4, (_) => Uint32List(256));
+  for (var x = 0; x < 256; x++) {
+    final s = _sbox[x], s2 = _xt(s), s3 = s2 ^ s;
+    t[0][x] = (s2 << 24) | (s << 16) | (s << 8) | s3;
+    t[1][x] = (s3 << 24) | (s2 << 16) | (s << 8) | s;
+    t[2][x] = (s << 24) | (s3 << 16) | (s2 << 8) | s;
+    t[3][x] = (s << 24) | (s << 16) | (s3 << 8) | s2;
+  }
+  return t;
+}();
+
 class Aes256 {
-  final List<Uint8List> _rk;
+  /// Chiavi dei 15 giri come parole da 32 bit.
+  final Uint32List _rk;
   Aes256(List<int> key) : _rk = _expand(Uint8List.fromList(key)) {
     if (key.length != 32) throw ArgumentError('chiave AES-256 di 32 byte');
   }
 
-  static List<Uint8List> _expand(Uint8List key) {
+  static Uint32List _expand(Uint8List key) {
+    if (key.length != 32) throw ArgumentError('chiave AES-256 di 32 byte');
     final w = Uint8List(240)..setRange(0, 32, key);
     var rcon = 1;
     for (var i = 32; i < 240; i += 4) {
@@ -197,47 +212,65 @@ class Aes256 {
       w[i + 2] = w[i - 30] ^ t2;
       w[i + 3] = w[i - 29] ^ t3;
     }
-    return [for (var r = 0; r < 15; r++) Uint8List.sublistView(w, r * 16, r * 16 + 16)];
+    final rk = Uint32List(60);
+    for (var i = 0; i < 60; i++) {
+      rk[i] = (w[4 * i] << 24) | (w[4 * i + 1] << 16) | (w[4 * i + 2] << 8) | w[4 * i + 3];
+    }
+    return rk;
+  }
+
+  /// Cifra il blocco di 4 parole [inp] e scrive il risultato in [out] (anche lo stesso elenco).
+  void encryptWords(Uint32List inp, Uint32List out) {
+    final rk = _rk, t0 = _te[0], t1 = _te[1], t2 = _te[2], t3 = _te[3];
+    var s0 = inp[0] ^ rk[0], s1 = inp[1] ^ rk[1], s2 = inp[2] ^ rk[2], s3 = inp[3] ^ rk[3];
+    var k = 4;
+    for (var r = 1; r < 14; r++, k += 4) {
+      final a0 = t0[s0 >> 24] ^ t1[(s1 >> 16) & 255] ^ t2[(s2 >> 8) & 255] ^ t3[s3 & 255] ^ rk[k];
+      final a1 = t0[s1 >> 24] ^ t1[(s2 >> 16) & 255] ^ t2[(s3 >> 8) & 255] ^ t3[s0 & 255] ^ rk[k + 1];
+      final a2 = t0[s2 >> 24] ^ t1[(s3 >> 16) & 255] ^ t2[(s0 >> 8) & 255] ^ t3[s1 & 255] ^ rk[k + 2];
+      final a3 = t0[s3 >> 24] ^ t1[(s0 >> 16) & 255] ^ t2[(s1 >> 8) & 255] ^ t3[s2 & 255] ^ rk[k + 3];
+      s0 = a0;
+      s1 = a1;
+      s2 = a2;
+      s3 = a3;
+    }
+    final s = _sbox;
+    out[0] = ((s[s0 >> 24] << 24) | (s[(s1 >> 16) & 255] << 16) | (s[(s2 >> 8) & 255] << 8) | s[s3 & 255]) ^ rk[56];
+    out[1] = ((s[s1 >> 24] << 24) | (s[(s2 >> 16) & 255] << 16) | (s[(s3 >> 8) & 255] << 8) | s[s0 & 255]) ^ rk[57];
+    out[2] = ((s[s2 >> 24] << 24) | (s[(s3 >> 16) & 255] << 16) | (s[(s0 >> 8) & 255] << 8) | s[s1 & 255]) ^ rk[58];
+    out[3] = ((s[s3 >> 24] << 24) | (s[(s0 >> 16) & 255] << 16) | (s[(s1 >> 8) & 255] << 8) | s[s2 & 255]) ^ rk[59];
   }
 
   /// Cifra un blocco di 16 byte.
   Uint8List encryptBlock(Uint8List input) {
-    final s = Uint8List.fromList(input);
-    for (var i = 0; i < 16; i++) {
-      s[i] ^= _rk[0][i];
-    }
-    final t = Uint8List(16);
-    for (var r = 1; r <= 14; r++) {
-      // SubBytes + ShiftRows
-      for (var c = 0; c < 4; c++) {
-        for (var row = 0; row < 4; row++) {
-          t[c * 4 + row] = _sbox[s[((c + row) % 4) * 4 + row]];
-        }
-      }
-      if (r < 14) {
-        // MixColumns
-        for (var c = 0; c < 4; c++) {
-          final a0 = t[c * 4], a1 = t[c * 4 + 1], a2 = t[c * 4 + 2], a3 = t[c * 4 + 3];
-          s[c * 4] = _xt(a0) ^ _xt(a1) ^ a1 ^ a2 ^ a3;
-          s[c * 4 + 1] = a0 ^ _xt(a1) ^ _xt(a2) ^ a2 ^ a3;
-          s[c * 4 + 2] = a0 ^ a1 ^ _xt(a2) ^ _xt(a3) ^ a3;
-          s[c * 4 + 3] = _xt(a0) ^ a0 ^ a1 ^ a2 ^ _xt(a3);
-        }
-      } else {
-        s.setAll(0, t);
-      }
-      for (var i = 0; i < 16; i++) {
-        s[i] ^= _rk[r][i];
-      }
-    }
-    return s;
+    final w = _words(input, 0, 16);
+    encryptWords(w, w);
+    return _bytes(w);
   }
+}
+
+/// 16 byte (da [off], [n] validi, il resto a zero) come 4 parole da 32 bit.
+Uint32List _words(Uint8List b, int off, int n) {
+  final w = Uint32List(4);
+  for (var i = 0; i < n; i++) {
+    w[i >> 2] |= b[off + i] << (24 - 8 * (i & 3));
+  }
+  return w;
+}
+
+Uint8List _bytes(Uint32List w) {
+  final o = Uint8List(16);
+  for (var i = 0; i < 16; i++) {
+    o[i] = w[i >> 2] >> (24 - 8 * (i & 3));
+  }
+  return o;
 }
 
 // ---------------------------------------------------------------------------------------------
 // GCM
 
-/// Moltiplicazione in GF(2^128) secondo GCM (bit più significativo per primo).
+/// Moltiplicazione in GF(2^128) secondo GCM (bit più significativo per primo). Lenta: serve solo a
+/// preparare la tabella di [_Ghash].
 Uint8List _gmul(Uint8List x, Uint8List y) {
   final z = Uint8List(16);
   final v = Uint8List.fromList(y);
@@ -257,86 +290,100 @@ Uint8List _gmul(Uint8List x, Uint8List y) {
   return z;
 }
 
-/// GHASH con tabella da 4 bit precalcolata (molto più veloce di [_gmul] su file grandi).
+/// GHASH con tabella precalcolata: per ognuno dei 32 mezzi byte e dei suoi 16 valori, il prodotto per H
+/// già ridotto, come 4 parole da 32 bit. Moltiplicare è solo leggere e unire 32 voci.
 class _Ghash {
-  final List<Uint8List> _m = List.filled(16 * 32, Uint8List(16));
+  final Uint32List _m = Uint32List(32 * 16 * 4);
   _Ghash(Uint8List h) {
-    // tabella: per ogni posizione di nibble (32) e valore (16), il prodotto nibble·x^pos·H
     for (var pos = 0; pos < 32; pos++) {
-      for (var n = 0; n < 16; n++) {
+      for (var n = 1; n < 16; n++) {
         final x = Uint8List(16);
         x[pos >> 1] = (pos & 1) == 0 ? n << 4 : n;
-        _m[pos * 16 + n] = _gmul(x, h);
+        final w = _words(_gmul(x, h), 0, 16);
+        _m.setRange((pos * 16 + n) * 4, (pos * 16 + n) * 4 + 4, w);
       }
     }
   }
-  Uint8List mul(Uint8List x) {
-    final z = Uint8List(16);
-    for (var pos = 0; pos < 32; pos++) {
-      final b = x[pos >> 1];
-      final n = (pos & 1) == 0 ? b >> 4 : b & 15;
-      if (n == 0) continue;
-      final t = _m[pos * 16 + n];
-      for (var j = 0; j < 16; j++) {
-        z[j] ^= t[j];
+
+  /// y ← y·H, sul posto.
+  void mul(Uint32List y) {
+    final m = _m;
+    var z0 = 0, z1 = 0, z2 = 0, z3 = 0;
+    for (var w = 0; w < 4; w++) {
+      final v = y[w];
+      for (var k = 0; k < 8; k++) {
+        final n = (v >> (28 - 4 * k)) & 15;
+        if (n == 0) continue;
+        final i = ((w * 8 + k) * 16 + n) * 4;
+        z0 ^= m[i];
+        z1 ^= m[i + 1];
+        z2 ^= m[i + 2];
+        z3 ^= m[i + 3];
       }
     }
-    return z;
+    y[0] = z0;
+    y[1] = z1;
+    y[2] = z2;
+    y[3] = z3;
   }
 }
 
 Uint8List _gcm(List<int> key, List<int> iv, Uint8List data, bool encrypt, {Uint8List? tag}) {
-  final aes = Aes256(key);
-  final h = aes.encryptBlock(Uint8List(16));
-  final gh = _Ghash(h);
   if (iv.length != 12) throw ArgumentError('iv GCM di 12 byte');
-  final j0 = Uint8List(16)
-    ..setRange(0, 12, iv)
-    ..[15] = 1;
+  final aes = Aes256(key);
+  final h = Uint32List(4);
+  aes.encryptWords(h, h);
+  final gh = _Ghash(_bytes(h));
+  final j0 = _words(Uint8List.fromList([...iv, 0, 0, 0, 1]), 0, 16);
+  final ctr = Uint32List.fromList(j0), ks = Uint32List(4), y = Uint32List(4);
   final out = Uint8List(data.length);
-  final ctr = Uint8List.fromList(j0);
-  var y = Uint8List(16);
-  void absorb(Uint8List block, int len) {
-    for (var i = 0; i < len; i++) {
-      y[i] ^= block[i];
+  final len = data.length;
+  for (var off = 0; off < len; off += 16) {
+    ctr[3] = (ctr[3] + 1) & 0xffffffff; // contatore a 32 bit nell'ultima parola
+    aes.encryptWords(ctr, ks);
+    if (len - off >= 16) {
+      for (var w = 0; w < 4; w++) {
+        final i = off + 4 * w;
+        final d = (data[i] << 24) | (data[i + 1] << 16) | (data[i + 2] << 8) | data[i + 3];
+        final o = d ^ ks[w];
+        out[i] = o >> 24;
+        out[i + 1] = o >> 16;
+        out[i + 2] = o >> 8;
+        out[i + 3] = o;
+        y[w] ^= encrypt ? o : d;
+      }
+    } else {
+      final n = len - off;
+      final c = Uint8List(16);
+      for (var i = 0; i < n; i++) {
+        out[off + i] = data[off + i] ^ (ks[i >> 2] >> (24 - 8 * (i & 3)));
+        c[i] = encrypt ? out[off + i] : data[off + i];
+      }
+      final cw = _words(c, 0, 16);
+      for (var w = 0; w < 4; w++) {
+        y[w] ^= cw[w];
+      }
     }
-    y = gh.mul(y);
+    gh.mul(y);
   }
-
-  for (var off = 0; off < data.length; off += 16) {
-    // contatore a 32 bit nelle ultime 4 posizioni
-    for (var i = 15; i >= 12; i--) {
-      ctr[i] = (ctr[i] + 1) & 0xff;
-      if (ctr[i] != 0) break;
-    }
-    final ks = aes.encryptBlock(ctr);
-    final n = data.length - off < 16 ? data.length - off : 16;
-    final cblock = Uint8List(16);
-    for (var i = 0; i < n; i++) {
-      out[off + i] = data[off + i] ^ ks[i];
-      cblock[i] = encrypt ? out[off + i] : data[off + i];
-    }
-    absorb(cblock, 16);
+  final bits = len * 8;
+  y[2] ^= bits ~/ 0x100000000;
+  y[3] ^= bits & 0xffffffff;
+  gh.mul(y);
+  aes.encryptWords(j0, ks);
+  final t = Uint32List(4);
+  for (var w = 0; w < 4; w++) {
+    t[w] = ks[w] ^ y[w];
   }
-  final lens = Uint8List(16);
-  final bits = data.length * 8;
-  for (var i = 0; i < 8; i++) {
-    lens[15 - i] = (bits >> (8 * i)) & 0xff;
-  }
-  absorb(lens, 16);
-  final s = aes.encryptBlock(j0);
-  final t = Uint8List(16);
-  for (var i = 0; i < 16; i++) {
-    t[i] = s[i] ^ y[i];
-  }
+  final tb = _bytes(t);
   if (encrypt) {
     return Uint8List(out.length + 16)
       ..setAll(0, out)
-      ..setAll(out.length, t);
+      ..setAll(out.length, tb);
   }
   var diff = 0;
   for (var i = 0; i < 16; i++) {
-    diff |= t[i] ^ tag![i];
+    diff |= tb[i] ^ tag![i];
   }
   if (diff != 0) {
     throw const FormatException('password errata o file danneggiato');

@@ -38,6 +38,20 @@ flutter:
       fonts:
         - asset: assets/fonts/IBMPlexSansCondensed-SemiBold.ttf
           weight: 600
+    # stile "registro"
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-Bold.ttf
+          weight: 700
     - family: PlexMono
       fonts:
         - asset: assets/fonts/IBMPlexMono-Regular.ttf

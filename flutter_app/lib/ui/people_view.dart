@@ -94,7 +94,7 @@ class _PeopleViewState extends State<PeopleView> {
               TextField(
                 controller: birth,
                 keyboardType: TextInputType.datetime,
-                style: const TextStyle(fontFamily: fontMono),
+                style: TextStyle(fontFamily: fontMono),
                 decoration: const InputDecoration(
                     labelText: 'Data di nascita', helperText: 'Ricavata dal codice fiscale: correggi se serve'),
               ),
@@ -150,7 +150,7 @@ class _PeopleViewState extends State<PeopleView> {
               TextField(
                 controller: cf,
                 textCapitalization: TextCapitalization.characters,
-                style: const TextStyle(fontFamily: fontMono),
+                style: TextStyle(fontFamily: fontMono),
                 decoration: const InputDecoration(hintText: 'RSSMRA85T10A562S'),
               ),
             ]);

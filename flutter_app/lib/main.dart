@@ -36,8 +36,8 @@ class Scan730App extends StatelessWidget {
         supportedLocales: const [Locale('it')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         themeMode: mode,
-        theme: buildTheme(Palette.of(Brightness.light, store.accent), Brightness.light),
-        darkTheme: buildTheme(Palette.of(Brightness.dark, store.accent), Brightness.dark),
+        theme: buildTheme(Palette.of(Brightness.light, store.accent, store.style), Brightness.light),
+        darkTheme: buildTheme(Palette.of(Brightness.dark, store.accent, store.style), Brightness.dark),
         // dimensione del testo scelta nell'app, oltre a quella del sistema
         builder: (context, child) {
           final f = switch (store.textSize) {

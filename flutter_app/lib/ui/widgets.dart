@@ -15,10 +15,18 @@ class Money extends StatelessWidget {
   const Money(this.value, {super.key, this.size = 15, this.color, this.weight = FontWeight.w600, this.suffix = ''});
 
   @override
-  Widget build(BuildContext context) => Text(
-        '${euro(value)}$suffix',
-        style: TextStyle(fontFamily: fontMono, fontSize: size, fontWeight: weight, color: color ?? context.pal.ink),
-      );
+  Widget build(BuildContext context) {
+    final reg = context.pal.registro;
+    return Text(
+      '${euro(value)}$suffix',
+      style: TextStyle(
+          fontFamily: reg && size >= 20 ? fontHead : fontMono,
+          fontSize: size,
+          fontWeight: reg && size >= 20 ? FontWeight.w700 : weight,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          color: color ?? context.pal.ink),
+    );
+  }
 }
 
 /// Etichetta piccola in maiuscolo spaziato (come "ANNO DI COMPETENZA" nella web app).
@@ -28,15 +36,18 @@ class Kicker extends StatelessWidget {
   const Kicker(this.text, {super.key, this.color});
 
   @override
-  Widget build(BuildContext context) => Text(
-        text.toUpperCase(),
-        style: TextStyle(
-            fontFamily: fontMono,
-            fontSize: 11,
-            letterSpacing: 1.1,
-            color: color ?? context.pal.muted,
-            fontWeight: FontWeight.w500),
-      );
+  Widget build(BuildContext context) => context.pal.registro
+      ? Text(text,
+          style: TextStyle(fontFamily: fontBody, fontSize: 12, color: color ?? context.pal.muted, fontWeight: FontWeight.w600))
+      : Text(
+          text.toUpperCase(),
+          style: TextStyle(
+              fontFamily: fontMono,
+              fontSize: 11,
+              letterSpacing: 1.1,
+              color: color ?? context.pal.muted,
+              fontWeight: FontWeight.w500),
+        );
 }
 
 enum TagKind { cat, person, none, ded, warn }
@@ -56,6 +67,24 @@ class Tag extends StatelessWidget {
       TagKind.warn => p.accent,
       _ => p.primary,
     };
+    if (p.registro) {
+      // chip pieno e squadrato; le persone in grigio, per distinguerle dal rigo del 730
+      final person = kind == TagKind.person;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: person ? p.raise : Color.lerp(p.surface, c, 0.12),
+          borderRadius: BorderRadius.circular(p.rChip),
+        ),
+        child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: person ? FontWeight.w500 : FontWeight.w600,
+                color: person ? Color.lerp(p.ink, p.muted, 0.5) : Color.lerp(c, p.ink, 0.15))),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -84,7 +113,7 @@ class CardBox extends StatelessWidget {
         child: Material(
           color: color ?? context.pal.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(context.pal.rCard),
             side: BorderSide(color: context.pal.line),
           ),
           clipBehavior: Clip.antiAlias,
@@ -101,6 +130,23 @@ class Paper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    if (p.registro) {
+      // riepilogo a tinta piena: dentro, i colori diventano quelli "sopra il colore principale"
+      final on = p.onSolid();
+      final theme = Theme.of(context);
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(p.rCard)),
+        child: Theme(
+          data: theme.copyWith(extensions: [on]),
+          child: IconTheme.merge(
+            data: IconThemeData(color: on.ink),
+            child: DefaultTextStyle.merge(style: TextStyle(color: on.ink), child: child),
+          ),
+        ),
+      );
+    }
     return ClipPath(
       clipper: _TornEdge(),
       child: Container(
@@ -190,14 +236,14 @@ class PickChips<T> extends StatelessWidget {
     return Wrap(spacing: 6, runSpacing: 6, children: [
       for (final (v, label) in items)
         InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(p.registro ? 10 : 20),
           onTap: () => onPick(v),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               color: v == selected ? p.primary : p.surface,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(p.registro ? 10 : 20),
               border: Border.all(color: v == selected ? p.primary : p.line),
             ),
             child: Text(label,

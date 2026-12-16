@@ -65,6 +65,8 @@ Future<void> _fonts() async {
   await fam('Plex', ['IBMPlexSans-Regular.ttf', 'IBMPlexSans-Medium.ttf', 'IBMPlexSans-SemiBold.ttf']);
   await fam('PlexCond', ['IBMPlexSansCondensed-SemiBold.ttf']);
   await fam('PlexMono', ['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf', 'IBMPlexMono-SemiBold.ttf']);
+  await fam('Inter', ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf']);
+  await fam('Manrope', ['Manrope-SemiBold.ttf', 'Manrope-Bold.ttf']);
   final root = Platform.environment['FLUTTER_ROOT'] ?? '';
   final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
@@ -95,12 +97,12 @@ Expense _doc(int i) {
   );
 }
 
-Widget _app(Widget home, {Brightness b = Brightness.light}) => MaterialApp(
+Widget _app(Widget home, {Brightness b = Brightness.light, String style = 'classico'}) => MaterialApp(
       debugShowCheckedModeBanner: false,
       locale: const Locale('it'),
       supportedLocales: const [Locale('it')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildTheme(b == Brightness.light ? Palette.light : Palette.dark, b),
+      theme: buildTheme(Palette.of(b, 'teal', style), b),
       home: home,
     );
 
@@ -274,4 +276,30 @@ void main() {
             await t.pumpAndSettle();
             await t.drag(find.byType(ListView).first, const Offset(0, -2200));
           }));
+
+  // stile "registro" (la proposta): le stesse schermate principali, per confrontarle
+  const reg = 'registro';
+  testWidgets('registro, telefono: documenti',
+      (t) => _shot(t, 'registro_telefono_1_documenti', _app(AppShell(store: store), style: reg), phone, 2));
+  testWidgets('registro, telefono: verifica nuovo documento', (t) {
+    final e = _doc(0)..id = 'nuovo';
+    return _shot(t, 'registro_telefono_5_verifica', _app(VerifyPage(store: store, expense: e, isNew: true), style: reg),
+        phone, 2);
+  });
+  testWidgets(
+      'registro, telefono: report',
+      (t) => _shot(t, 'registro_telefono_3_report', _app(AppShell(store: store), style: reg), phone, 2,
+          act: () => t.tap(find.text('Report'))));
+  testWidgets(
+      'registro, telefono: altro',
+      (t) => _shot(t, 'registro_telefono_8_altro', _app(AppShell(store: store), style: reg), phone, 2,
+          act: () => t.tap(find.text('Altro'))));
+  testWidgets(
+      'registro, telefono: documenti, tema scuro',
+      (t) => _shot(t, 'registro_telefono_7_scuro', _app(AppShell(store: store), b: Brightness.dark, style: reg),
+          phone, 2));
+  testWidgets(
+      'registro, PC: documenti con verifica',
+      (t) => _shot(t, 'registro_pc_1_documenti', _app(AppShell(store: store), style: reg), pc, 1,
+          act: () => t.tap(find.text('FARMACIA CENTRALE').first)));
 }

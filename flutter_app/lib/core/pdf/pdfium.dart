@@ -152,9 +152,7 @@ class PdfDoc {
 
   /// Immagine della pagina [index] (da 0) con il lato lungo di [maxSide] pixel, su fondo bianco.
   RgbaImage render(int index, {int maxSide = 1800}) => _withPage(index, (page) {
-        final pw = _p._width(page), ph = _p._height(page);
-        final scale = maxSide / (pw > ph ? pw : ph);
-        final w = (pw * scale).round().clamp(1, 8000), h = (ph * scale).round().clamp(1, 8000);
+        final (w, h) = pageRenderSize(_p._width(page), _p._height(page), maxSide);
         final bmp = _p._bmpCreate(w, h, 0);
         if (bmp == nullptr) {
           throw const PdfException('memoria insufficiente per la pagina');
@@ -221,6 +219,15 @@ class PdfDoc {
     _doc = nullptr;
     _free(_data);
   }
+}
+
+/// Misura in pixel dell'immagine di una pagina di [pw]×[ph] punti, con il lato lungo di [maxSide] pixel.
+(int, int) pageRenderSize(double pw, double ph, int maxSide) {
+  if (!(pw > 0 && ph > 0 && pw.isFinite && ph.isFinite)) {
+    throw const PdfException('la pagina del PDF non ha misure valide');
+  }
+  final scale = maxSide / (pw > ph ? pw : ph);
+  return ((pw * scale).round().clamp(1, 8000), (ph * scale).round().clamp(1, 8000));
 }
 
 /// Parola del PDF: testo, bordo sinistro e destro, linea di base (y verso l'alto) e corpo del carattere.

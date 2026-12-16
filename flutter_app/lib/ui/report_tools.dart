@@ -274,7 +274,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
-                width: 86, child: Text(isoToIt(date), style: const TextStyle(fontFamily: fontMono, fontSize: 12.5))),
+                width: 86, child: Text(isoToIt(date), style: TextStyle(fontFamily: fontMono, fontSize: 12.5))),
             Expanded(
               child: Text.rich(
                   TextSpan(children: [
@@ -283,7 +283,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
                   ]),
                   style: const TextStyle(fontSize: 13)),
             ),
-            Text(euro(v), style: const TextStyle(fontFamily: fontMono, fontSize: 12.5)),
+            Text(euro(v), style: TextStyle(fontFamily: fontMono, fontSize: 12.5)),
           ]),
         );
     Widget group(String title, int n, List<Widget> children, {bool warn = false, bool open = false}) => n == 0

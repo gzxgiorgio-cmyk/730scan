@@ -61,62 +61,65 @@ class _DocsViewState extends State<DocsView> {
       children: [
         if (reminder != null) ...[Notice(reminder), const SizedBox(height: 10)],
         Paper(
-          child: InkWell(
-            onTap: () => setState(() => detail = !detail),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Kicker('Anno di competenza ${widget.year}', color: p.primary),
-              const SizedBox(height: 6),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Kicker('Detraibili'),
-                    FittedBox(fit: BoxFit.scaleDown, child: Money(r.detTotal, size: 30, color: p.primary)),
-                  ]),
-                ),
-                if (r.dedTotal > 0)
-                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    const Kicker('Deducibili'),
-                    FittedBox(fit: BoxFit.scaleDown, child: Money(r.dedTotal, size: 18, color: p.ded)),
-                  ]),
-                if (r.toClassify > 0) ...[
-                  const SizedBox(width: 14),
-                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Kicker('Da classificare', color: p.accent),
-                    FittedBox(fit: BoxFit.scaleDown, child: Money(r.toClassify, size: 18, color: p.accent)),
-                  ]),
+          child: Builder(builder: (context) {
+            final p = context.pal; // colori di dentro il riepilogo
+            return InkWell(
+              onTap: () => setState(() => detail = !detail),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Kicker('Anno di competenza ${widget.year}', color: p.primary),
+                const SizedBox(height: 6),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Kicker('Detraibili'),
+                      FittedBox(fit: BoxFit.scaleDown, child: Money(r.detTotal, size: 30, color: p.primary)),
+                    ]),
+                  ),
+                  if (r.dedTotal > 0)
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      const Kicker('Deducibili'),
+                      FittedBox(fit: BoxFit.scaleDown, child: Money(r.dedTotal, size: 18, color: p.ded)),
+                    ]),
+                  if (r.toClassify > 0) ...[
+                    const SizedBox(width: 14),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Kicker('Da classificare', color: p.accent),
+                      FittedBox(fit: BoxFit.scaleDown, child: Money(r.toClassify, size: 18, color: p.accent)),
+                    ]),
+                  ],
+                ]),
+                const SizedBox(height: 6),
+                if (detail) ...[
+                  Divider(color: p.line, height: 18),
+                  for (final en in YearReport.ordered(r.det))
+                    SumLine('${shortCat(en.key)} · ${catName(en.key)}', en.value.sum, count: '${en.value.count}'),
+                  if (r.refundedDet > 0) SumLine('di cui rimborsato (già sottratto)', r.refundedDet, color: p.muted),
+                  for (final en in YearReport.ordered(r.ded))
+                    SumLine('${shortCat(en.key)} · ${catName(en.key)}', en.value.sum,
+                        count: '${en.value.count}', color: p.ded),
+                  Divider(color: p.line, height: 18),
+                  SumLine('Totale speso', r.spent),
+                  SumLine('Non ammesso', r.notAdmitted),
+                  SumLine('Rimborsato', r.refunded),
                 ],
+                Row(children: [
+                  Expanded(
+                    child: Text('${r.docs.length} documenti',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: fontMono, fontSize: 12, color: p.muted)),
+                  ),
+                  Flexible(
+                    child: Text(detail ? 'Nascondi dettaglio' : 'Dettaglio per rigo',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.primary)),
+                  ),
+                  Icon(detail ? Icons.expand_less : Icons.expand_more, size: 18, color: p.primary),
+                ]),
               ]),
-              const SizedBox(height: 6),
-              if (detail) ...[
-                Divider(color: p.line, height: 18),
-                for (final en in YearReport.ordered(r.det))
-                  SumLine('${shortCat(en.key)} · ${catName(en.key)}', en.value.sum, count: '${en.value.count}'),
-                if (r.refundedDet > 0) SumLine('di cui rimborsato (già sottratto)', r.refundedDet, color: p.muted),
-                for (final en in YearReport.ordered(r.ded))
-                  SumLine('${shortCat(en.key)} · ${catName(en.key)}', en.value.sum,
-                      count: '${en.value.count}', color: p.ded),
-                Divider(color: p.line, height: 18),
-                SumLine('Totale speso', r.spent),
-                SumLine('Non ammesso', r.notAdmitted),
-                SumLine('Rimborsato', r.refunded),
-              ],
-              Row(children: [
-                Expanded(
-                  child: Text('${r.docs.length} documenti',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: fontMono, fontSize: 12, color: p.muted)),
-                ),
-                Flexible(
-                  child: Text(detail ? 'Nascondi dettaglio' : 'Dettaglio per rigo',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.primary)),
-                ),
-                Icon(detail ? Icons.expand_less : Icons.expand_more, size: 18, color: p.primary),
-              ]),
-            ]),
-          ),
+            );
+          }),
         ),
         if (r.docs.length >= 6)
           Padding(

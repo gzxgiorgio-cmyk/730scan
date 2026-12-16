@@ -404,7 +404,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
   Widget _num(TextEditingController c, {String? hint}) => TextField(
         controller: c,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        style: const TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600),
+        style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600),
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(hintText: hint, suffixText: '€'),
       );
@@ -453,7 +453,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
             TextField(
               controller: date,
               keyboardType: TextInputType.datetime,
-              style: const TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600),
+              style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
                 hintText: 'gg/mm/aaaa',
                 suffixIcon: IconButton(
@@ -536,7 +536,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
           TextField(
             controller: cfManual,
             textCapitalization: TextCapitalization.characters,
-            style: const TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600),
+            style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600),
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: 'Codice fiscale',
@@ -596,10 +596,8 @@ class _VerifyPanelState extends State<VerifyPanel> {
       _block('Fornitore', [
         _labeled('Fornitore della prestazione', TextField(controller: supplier)),
         _two(
-          _labeled(
-              'P.IVA',
-              TextField(
-                  controller: vat, keyboardType: TextInputType.number, style: const TextStyle(fontFamily: fontMono))),
+          _labeled('P.IVA',
+              TextField(controller: vat, keyboardType: TextInputType.number, style: TextStyle(fontFamily: fontMono))),
           _labeled('Sunto', TextField(controller: summary, decoration: const InputDecoration(hintText: 'Es. visita'))),
         ),
         _labeled('Note', TextField(controller: note, maxLines: 2, minLines: 1)),
@@ -672,34 +670,37 @@ class _VerifyPanelState extends State<VerifyPanel> {
         );
     return [
       Paper(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(e.supplier.isEmpty ? (docTypes[e.type] ?? 'Documento') : e.supplier,
-              style: TextStyle(fontFamily: fontHead, fontSize: 22, fontWeight: FontWeight.w600, color: p.ink)),
-          const SizedBox(height: 2),
-          Text('${isoToIt(e.date)} · ${docTypes[e.type] ?? e.type} · competenza ${e.fiscalYear}',
-              style: TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.muted)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            if (reg == 'none')
-              const Tag('Da classificare', kind: TagKind.none)
-            else
-              Tag('${shortCat(e.category)} · ${catName(e.category)}', kind: reg == 'ded' ? TagKind.ded : TagKind.cat),
-            if (who != null)
-              Tag(who.label, kind: TagKind.person)
-            else if (e.cf.isNotEmpty)
-              Tag(e.cf, kind: TagKind.person),
-          ]),
-          Divider(color: p.line, height: 22),
-          SumLine('Totale documento', e.amount),
-          if (e.notAdmitted > 0.004) SumLine('Non detraibile', e.notAdmitted, color: p.muted),
-          if (e.refunded > 0.004)
-            SumLine(e.refundAll ? 'Rimborsato per intero' : 'Rimborso mutua o fondo', e.refunded, color: p.accent),
-          const SizedBox(height: 4),
-          Row(children: [
-            Expanded(child: Kicker(reg == 'ded' ? 'Deducibile' : 'In detrazione', color: p.primary)),
-            Money(reg == 'none' ? 0 : e.net, size: 22, color: reg == 'ded' ? p.ded : p.primary),
-          ]),
-        ]),
+        child: Builder(builder: (context) {
+          final p = context.pal; // colori di dentro il riepilogo
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(e.supplier.isEmpty ? (docTypes[e.type] ?? 'Documento') : e.supplier,
+                style: TextStyle(fontFamily: fontHead, fontSize: 22, fontWeight: FontWeight.w600, color: p.ink)),
+            const SizedBox(height: 2),
+            Text('${isoToIt(e.date)} · ${docTypes[e.type] ?? e.type} · competenza ${e.fiscalYear}',
+                style: TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.muted)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              if (reg == 'none')
+                const Tag('Da classificare', kind: TagKind.none)
+              else
+                Tag('${shortCat(e.category)} · ${catName(e.category)}', kind: reg == 'ded' ? TagKind.ded : TagKind.cat),
+              if (who != null)
+                Tag(who.label, kind: TagKind.person)
+              else if (e.cf.isNotEmpty)
+                Tag(e.cf, kind: TagKind.person),
+            ]),
+            Divider(color: p.line, height: 22),
+            SumLine('Totale documento', e.amount),
+            if (e.notAdmitted > 0.004) SumLine('Non detraibile', e.notAdmitted, color: p.muted),
+            if (e.refunded > 0.004)
+              SumLine(e.refundAll ? 'Rimborsato per intero' : 'Rimborso mutua o fondo', e.refunded, color: p.accent),
+            const SizedBox(height: 4),
+            Row(children: [
+              Expanded(child: Kicker(reg == 'ded' ? 'Deducibile' : 'In detrazione', color: p.primary)),
+              Money(reg == 'none' ? 0 : e.net, size: 22, color: reg == 'ded' ? p.ded : p.primary),
+            ]),
+          ]);
+        }),
       ),
       const SizedBox(height: 10),
       CardBox(

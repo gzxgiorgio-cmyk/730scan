@@ -103,29 +103,32 @@ class _ReportViewState extends State<ReportView> {
     final store = widget.store;
     final r = YearReport(store.expenses, year: widget.year, cf: cf, cat: cat, total: total);
     final summary = Paper(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Kicker('Spese ${widget.year}${cf == null ? '' : ' · ${store.personName(cf!)}'}', color: p.primary),
-        const SizedBox(height: 8),
-        const Kicker('Detraibili'),
-        Align(alignment: Alignment.centerRight, child: Money(r.detTotal, size: 30, color: p.primary)),
-        for (final en in YearReport.ordered(r.det))
-          SumLine('${shortCat(en.key)} · ${catName(en.key)}', en.value.sum, count: '${en.value.count}'),
-        if (r.refundedDet > 0) SumLine('di cui rimborsato (già sottratto)', r.refundedDet, color: p.muted),
-        Divider(color: p.line, height: 22),
-        const Kicker('Deducibili'),
-        Align(alignment: Alignment.centerRight, child: Money(r.dedTotal, size: 26, color: p.ded)),
-        if (r.ded.isEmpty) Text('nessun documento', style: TextStyle(color: p.muted, fontSize: 13)),
-        for (final en in YearReport.ordered(r.ded))
-          SumLine('${shortCat(en.key)} · ${catName(en.key)}', en.value.sum, count: '${en.value.count}'),
-        Divider(color: p.line, height: 22),
-        SumLine('Totale speso', r.spent),
-        SumLine('Non ammesso', r.notAdmitted),
-        SumLine('Rimborsato', r.refunded),
-        if (r.toClassify > 0) SumLine('Da classificare', r.toClassify, color: p.accent, strong: true),
-        const SizedBox(height: 6),
-        Text('${r.docs.length} documenti · ${r.byPerson.keys.where((k) => k.isNotEmpty).length} persone',
-            style: TextStyle(fontFamily: fontMono, fontSize: 12, color: p.muted)),
-      ]),
+      child: Builder(builder: (context) {
+        final p = context.pal; // colori di dentro il riepilogo
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Kicker('Spese ${widget.year}${cf == null ? '' : ' · ${store.personName(cf!)}'}', color: p.primary),
+          const SizedBox(height: 8),
+          const Kicker('Detraibili'),
+          Align(alignment: Alignment.centerRight, child: Money(r.detTotal, size: 30, color: p.primary)),
+          for (final en in YearReport.ordered(r.det))
+            SumLine('${shortCat(en.key)} · ${catName(en.key)}', en.value.sum, count: '${en.value.count}'),
+          if (r.refundedDet > 0) SumLine('di cui rimborsato (già sottratto)', r.refundedDet, color: p.muted),
+          Divider(color: p.line, height: 22),
+          const Kicker('Deducibili'),
+          Align(alignment: Alignment.centerRight, child: Money(r.dedTotal, size: 26, color: p.ded)),
+          if (r.ded.isEmpty) Text('nessun documento', style: TextStyle(color: p.muted, fontSize: 13)),
+          for (final en in YearReport.ordered(r.ded))
+            SumLine('${shortCat(en.key)} · ${catName(en.key)}', en.value.sum, count: '${en.value.count}'),
+          Divider(color: p.line, height: 22),
+          SumLine('Totale speso', r.spent),
+          SumLine('Non ammesso', r.notAdmitted),
+          SumLine('Rimborsato', r.refunded),
+          if (r.toClassify > 0) SumLine('Da classificare', r.toClassify, color: p.accent, strong: true),
+          const SizedBox(height: 6),
+          Text('${r.docs.length} documenti · ${r.byPerson.keys.where((k) => k.isNotEmpty).length} persone',
+              style: TextStyle(fontFamily: fontMono, fontSize: 12, color: p.muted)),
+        ]);
+      }),
     );
     final cfs = r.byPerson.keys.toList()..sort((a, b) => r.personTotal(b).compareTo(r.personTotal(a)));
     final allKeys = {

@@ -4,7 +4,16 @@ import 'package:flutter/material.dart';
 @immutable
 class Palette extends ThemeExtension<Palette> {
   final Color bg, surface, raise, ink, muted, line, primary, onPrimary, accent, ok, bad, warnBg, badBg, ded, tint;
+
+  /// Stile "registro" (la proposta del 2026): caratteri Inter e Manrope, etichette senza maiuscolo, riepilogo a
+  /// tinta piena. Con false è lo stile classico.
+  final bool registro;
+
+  /// Arrotondamento di schede e chip.
+  double get rCard => registro ? 16 : 14;
+  double get rChip => registro ? 6 : 20;
   const Palette({
+    this.registro = false,
     required this.bg,
     required this.surface,
     required this.raise,
@@ -60,6 +69,7 @@ class Palette extends ThemeExtension<Palette> {
 
   /// Stessa tavolozza con un altro colore principale (e la tinta di sfondo che ne deriva).
   Palette withPrimary(Color primary, Color onPrimary) => Palette(
+        registro: registro,
         bg: bg,
         surface: surface,
         raise: raise,
@@ -77,6 +87,68 @@ class Palette extends ThemeExtension<Palette> {
         tint: Color.lerp(surface, primary, 0.14)!,
       );
 
+  /// Stile registro, chiaro e scuro.
+  static const registroLight = Palette(
+    registro: true,
+    bg: Color(0xFFF5F6F8),
+    surface: Color(0xFFFFFFFF),
+    raise: Color(0xFFF0F2F5),
+    ink: Color(0xFF141B2D),
+    muted: Color(0xFF5B6478),
+    line: Color(0xFFE3E6EC),
+    primary: Color(0xFF23408E),
+    onPrimary: Color(0xFFFFFFFF),
+    accent: Color(0xFFB45309),
+    ok: Color(0xFF1B7F4B),
+    bad: Color(0xFFB42318),
+    warnBg: Color(0xFFFFF4E5),
+    badBg: Color(0xFFFDECEA),
+    ded: Color(0xFF0F766E),
+    tint: Color(0xFFE9EDF6),
+  );
+
+  static const registroDark = Palette(
+    registro: true,
+    bg: Color(0xFF0E131C),
+    surface: Color(0xFF161D29),
+    raise: Color(0xFF1C2433),
+    ink: Color(0xFFE7EBF2),
+    muted: Color(0xFF98A2B5),
+    line: Color(0xFF263042),
+    primary: Color(0xFF8FA8F0),
+    onPrimary: Color(0xFF0E1A3D),
+    accent: Color(0xFFF2B261),
+    ok: Color(0xFF5BD08E),
+    bad: Color(0xFFFF8A80),
+    warnBg: Color(0xFF2E2414),
+    badBg: Color(0xFF331B1B),
+    ded: Color(0xFF4FD1C5),
+    tint: Color(0xFF1B2540),
+  );
+
+  /// Colori per ciò che sta sopra il riepilogo a tinta piena dello stile registro (testo chiaro su blu).
+  Palette onSolid() {
+    final darkText = ThemeData.estimateBrightnessForColor(onPrimary) == Brightness.dark;
+    return Palette(
+      registro: registro,
+      bg: primary,
+      surface: primary,
+      raise: primary,
+      ink: onPrimary,
+      muted: onPrimary.withValues(alpha: 0.82),
+      line: onPrimary.withValues(alpha: 0.25),
+      primary: onPrimary,
+      onPrimary: primary,
+      accent: darkText ? const Color(0xFF7A3E00) : const Color(0xFFFFD28A),
+      ok: onPrimary,
+      bad: darkText ? const Color(0xFF8A1C12) : const Color(0xFFFFC2BA),
+      warnBg: warnBg,
+      badBg: badBg,
+      ded: darkText ? const Color(0xFF0B4F4A) : const Color(0xFFBFEDE8),
+      tint: onPrimary.withValues(alpha: 0.14),
+    );
+  }
+
   /// Colori principali della web app: chiave → (chiaro, scuro), con il colore del testo sopra.
   static const accents = <String, ((Color, Color), (Color, Color), String)>{
     'teal': ((Color(0xFF0A7A6C), Color(0xFFFFFFFF)), (Color(0xFF2ED3BD), Color(0xFF04201B)), 'Verde acqua'),
@@ -86,9 +158,23 @@ class Palette extends ThemeExtension<Palette> {
     'rose': ((Color(0xFFB84A36), Color(0xFFFFFFFF)), (Color(0xFFF09A8A), Color(0xFF3A1209)), 'Corallo'),
   };
 
-  /// Tavolozza chiara o scura con il colore principale scelto.
-  static Palette of(Brightness b, String accent) {
-    final base = b == Brightness.dark ? dark : light;
+  /// Colori principali tra cui scegliere nello stile [style]: nel registro il primo è il blu inchiostro.
+  static Map<String, ((Color, Color), (Color, Color), String)> accentsFor(String style) => style == 'registro'
+      ? {
+          'teal': (
+            (registroLight.primary, registroLight.onPrimary),
+            (registroDark.primary, registroDark.onPrimary),
+            'Blu inchiostro'
+          ),
+          for (final e in accents.entries)
+            if (e.key != 'teal') e.key: e.value,
+        }
+      : accents;
+
+  /// Tavolozza chiara o scura con il colore principale scelto, nello stile [style].
+  static Palette of(Brightness b, String accent, [String style = 'classico']) {
+    final reg = style == 'registro';
+    final base = b == Brightness.dark ? (reg ? registroDark : dark) : (reg ? registroLight : light);
     final a = accents[accent];
     if (a == null || accent == 'teal') return base;
     final c = b == Brightness.dark ? a.$2 : a.$1;
@@ -106,11 +192,16 @@ extension PaletteOf on BuildContext {
   Palette get pal => Theme.of(this).extension<Palette>()!;
 }
 
-const fontBody = 'Plex';
-const fontHead = 'PlexCond';
-const fontMono = 'PlexMono';
+/// Stile dell'ultimo tema costruito: i caratteri qui sotto lo seguono, così ogni schermata usa quelli
+/// dello stile scelto senza doverlo sapere.
+bool _registro = false;
+
+String get fontBody => _registro ? 'Inter' : 'Plex';
+String get fontHead => _registro ? 'Manrope' : 'PlexCond';
+String get fontMono => _registro ? 'Inter' : 'PlexMono';
 
 ThemeData buildTheme(Palette p, Brightness b) {
+  _registro = p.registro;
   final scheme = ColorScheme(
     brightness: b,
     primary: p.primary,
@@ -139,11 +230,13 @@ ThemeData buildTheme(Palette p, Brightness b) {
       elevation: 0,
       scrolledUnderElevation: 0,
       shape: Border(bottom: BorderSide(color: p.line)),
-      titleTextStyle: TextStyle(fontFamily: fontHead, fontWeight: FontWeight.w600, fontSize: 22, color: p.primary),
+      titleTextStyle: p.registro
+          ? TextStyle(fontFamily: fontHead, fontWeight: FontWeight.w700, fontSize: 20, color: p.ink)
+          : TextStyle(fontFamily: fontHead, fontWeight: FontWeight.w600, fontSize: 22, color: p.primary),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.raise,
+      fillColor: p.registro ? p.surface : p.raise,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       border: field,
@@ -158,7 +251,7 @@ ThemeData buildTheme(Palette p, Brightness b) {
         foregroundColor: p.onPrimary,
         minimumSize: const Size(0, 46),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        textStyle: const TextStyle(fontFamily: fontBody, fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: TextStyle(fontFamily: fontBody, fontWeight: FontWeight.w600, fontSize: 15),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -167,7 +260,7 @@ ThemeData buildTheme(Palette p, Brightness b) {
         side: BorderSide(color: p.primary),
         minimumSize: const Size(0, 46),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        textStyle: const TextStyle(fontFamily: fontBody, fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: TextStyle(fontFamily: fontBody, fontWeight: FontWeight.w600, fontSize: 15),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: p.primary)),

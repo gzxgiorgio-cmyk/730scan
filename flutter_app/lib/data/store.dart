@@ -39,6 +39,9 @@ class Store extends ChangeNotifier {
   String accent = 'teal';
   String textSize = 'm';
 
+  /// Stile dell'app: 'classico' (quello di sempre) o 'registro' (blu inchiostro, caratteri Inter e Manrope).
+  String style = 'classico';
+
   Store._(this.dir, [this._memory = false]);
 
   /// Archivio solo in memoria, senza scritture su disco (per i test e le anteprime).
@@ -64,16 +67,23 @@ class Store extends ChangeNotifier {
     if (!await _file.exists()) return;
     try {
       final j = jsonDecode(await _file.readAsString()) as Map<String, Object?>;
-      expenses.addAll(
-        ((j['expenses'] as List?) ?? []).map(
-          (e) => Expense.fromJson((e as Map).cast()),
-        ),
-      );
-      people.addAll(
-        ((j['people'] as List?) ?? []).map(
-          (e) => Person.fromJson((e as Map).cast()),
-        ),
-      );
+      // un elemento rovinato si salta, gli altri restano; il file originale si tiene da parte
+      var damaged = false;
+      for (final e in (j['expenses'] as List?) ?? const []) {
+        try {
+          expenses.add(Expense.fromJson((e as Map).cast()));
+        } catch (_) {
+          damaged = true;
+        }
+      }
+      for (final p in (j['people'] as List?) ?? const []) {
+        try {
+          people.add(Person.fromJson((p as Map).cast()));
+        } catch (_) {
+          damaged = true;
+        }
+      }
+      if (damaged) await _file.copy(_damagedName());
       for (final x in (j['profiles'] as List?) ?? const []) {
         final pr = CalcProfile.fromJson(x);
         if (pr != null) profiles[pr.year] = pr;
@@ -82,17 +92,36 @@ class Store extends ChangeNotifier {
       if (lk is String) look = lk;
       if (j['accent'] is String) accent = j['accent'] as String;
       if (j['textSize'] is String) textSize = j['textSize'] as String;
+      if (j['style'] == 'registro') style = 'registro';
       final lb = j['lastBackup'];
       if (lb is int) lastBackup = lb;
     } catch (e) {
-      // file danneggiato: lo si mette da parte invece di perderlo
-      await _file.rename(
-        '${_file.path}.danneggiato-${DateTime.now().millisecondsSinceEpoch}',
-      );
+      // file illeggibile: lo si mette da parte invece di perderlo
+      await _file.rename(_damagedName());
     }
   }
 
+  String _damagedName() => '${_file.path}.danneggiato-${DateTime.now().millisecondsSinceEpoch}';
+
+  /// Salvataggio in corso, se c'è: i salvataggi si fanno uno dopo l'altro, mai sovrapposti.
+  Future<void>? _pending;
+
   Future<void> _save() async {
+    while (_pending != null) {
+      try {
+        await _pending;
+      } catch (_) {} // l'errore lo riceve chi ha chiesto quel salvataggio
+    }
+    final f = _write();
+    _pending = f;
+    try {
+      await f;
+    } finally {
+      if (identical(_pending, f)) _pending = null;
+    }
+  }
+
+  Future<void> _write() async {
     if (_memory) {
       notifyListeners();
       return;
@@ -108,6 +137,7 @@ class Store extends ChangeNotifier {
         'lastBackup': lastBackup,
         'accent': accent,
         'textSize': textSize,
+        'style': style,
       }),
     );
     await tmp.rename(_file.path); // scrittura atomica
@@ -155,6 +185,11 @@ class Store extends ChangeNotifier {
 
   Future<void> setTextSize(String v) async {
     textSize = v;
+    await _save();
+  }
+
+  Future<void> setStyle(String v) async {
+    style = v == 'registro' ? 'registro' : 'classico';
     await _save();
   }
 
@@ -217,8 +252,9 @@ class Store extends ChangeNotifier {
       }
       expenses.clear();
     }
+    final ids = {for (final x in expenses) x.id};
     for (final e in c.expenses) {
-      if (expenses.any((x) => x.id == e.id)) continue;
+      if (!ids.add(e.id)) continue;
       final img = c.images[e.id];
       if (img != null && !_memory) {
         final safe = e.id.replaceAll(RegExp(r'[^\w.\-]'), '_');

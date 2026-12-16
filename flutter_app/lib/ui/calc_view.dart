@@ -399,7 +399,7 @@ class _CalcViewState extends State<CalcView> {
           TextField(
             controller: ctl[k],
             keyboardType: TextInputType.numberWithOptions(decimal: !integer),
-            style: const TextStyle(fontFamily: fontMono),
+            style: TextStyle(fontFamily: fontMono),
             decoration: InputDecoration(hintText: hint),
             onChanged: (v) => _setNum(k, v),
           ),
@@ -468,7 +468,7 @@ class _CalcViewState extends State<CalcView> {
           controller: rate,
           minLines: 2,
           maxLines: 6,
-          style: const TextStyle(fontFamily: fontMono, fontSize: 14),
+          style: TextStyle(fontFamily: fontMono, fontSize: 14),
           decoration: const InputDecoration(
               hintText: 'Una per riga: anno, spesa, percentuale. Es.\n2023 31929 50\n'
                   '2023 1128 50 arredo'),
@@ -990,7 +990,7 @@ class TaxChart extends StatelessWidget {
               Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('spese', style: TextStyle(color: p.muted, fontSize: 11)),
                 Text(euro(tsp),
-                    style: const TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600, fontSize: 14)),
+                    style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600, fontSize: 14)),
               ]),
             ]),
           ),
@@ -1019,7 +1019,7 @@ class TaxChart extends StatelessWidget {
                           style: const TextStyle(fontSize: 13),
                         ),
                       ),
-                      Text('${(100 * s.v / tsp).round()}%', style: const TextStyle(fontFamily: fontMono, fontSize: 13)),
+                      Text('${(100 * s.v / tsp).round()}%', style: TextStyle(fontFamily: fontMono, fontSize: 13)),
                     ]),
                   ),
                 ),
@@ -1065,7 +1065,7 @@ class TaxChart extends StatelessWidget {
                     ),
                   ),
                   Text(r.beneficio == null ? '–' : '${euro(r.beneficio!)} €',
-                      style: const TextStyle(fontFamily: fontMono, fontSize: 13)),
+                      style: TextStyle(fontFamily: fontMono, fontSize: 13)),
                   Text(' su ${euro(r.spesa)}', style: TextStyle(fontFamily: fontMono, fontSize: 12, color: p.muted)),
                 ]),
                 const SizedBox(height: 3),

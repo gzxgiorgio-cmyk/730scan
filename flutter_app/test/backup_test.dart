@@ -52,6 +52,23 @@ void main() {
       sealed[5] ^= 1;
       expect(() => aesGcmDecrypt(key, iv, sealed), throwsFormatException);
     });
+    // Valori di riferimento calcolati con la libreria "cryptography" di Python (OpenSSL); i primi due
+    // sono i casi 13 e 14 delle prove ufficiali di GCM.
+    test('AES-256-GCM uguale alla libreria di riferimento', () {
+      expect(_hex(aesGcmEncrypt(List.filled(32, 0), List.filled(12, 0), const [])), '530f8afbc74536b9a963b4f1c4cb738b');
+      expect(_hex(aesGcmEncrypt(List.filled(32, 0), List.filled(12, 0), List.filled(16, 0))),
+          'cea7403d4d606b6e074ec5d3baf39d18d0d1c8a799996bf0265b98b5d48ab919');
+      final key = List.generate(32, (i) => i), iv = List.generate(12, (i) => 100 + i);
+      List<int> data(int n) => List.generate(n, (i) => (i * 7) % 256);
+      expect(_hex(aesGcmEncrypt(key, iv, data(1))), '4871ab1d53dc3e4e439ac73c2135067109');
+      expect(_hex(aesGcmEncrypt(key, iv, data(15))), '481cd07365ca7caf065d19a58e3e08ce31abdd01714fb5defb09562b89b40e');
+      expect(_hex(aesGcmEncrypt(key, iv, data(17))), '481cd07365ca7caf065d19a58e3e089432e68b2489d6bd7f5d99cfc394f0528dd4');
+      expect(_hex(sha256(aesGcmEncrypt(key, iv, data(1000)))),
+          'aaa80275d775c897d0e0513bc436858e4cc6076b4cfc22e1cd16da6ebb69aa69');
+      final big = aesGcmEncrypt(key, iv, data(70000));
+      expect(_hex(sha256(big)), 'b1d66ef518bff610df7df5e6186c2dd333f5542fe6f7bbe56928e65dde91e1af');
+      expect(aesGcmDecrypt(key, iv, big), data(70000));
+    });
   });
 
   group('backup', () {
