@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../core/export/simple_pdf.dart';
 import '../core/ts/ts_compare.dart';
+import '../core/ts/xls.dart';
 import '../core/ts/xlsx.dart';
 import '../data/calc.dart';
 import '../data/export.dart';
@@ -171,18 +172,45 @@ class TsCheckCard extends StatefulWidget {
 class _TsCheckCardState extends State<TsCheckCard> {
   final results = <({String name, TsList? list, String? err})>[];
 
+  /// Documenti dell'app da confrontare: rigo E1 della persona nell'anno.
+  List<Expense> _appDocs(String cf, int year) =>
+      widget.store.expenses.where((e) => e.cf == cf && e.fiscalYear == year && e.category == 'E1').toList();
+
+  List<TsDoc> _tsDocs(List<Expense> app) =>
+      [for (final e in app) TsDoc(e.id, e.date, e.amount, e.admitted, e.refunded, e.supplier, e.supplierVat)];
+
+  /// Il file del Sistema TS non dice di chi è: si propone la persona con più spese che corrispondono.
+  void _guessPerson(TsList s) {
+    if (s.cf.isNotEmpty) return;
+    final year = int.tryParse(s.year) ?? widget.year;
+    final rows = s.rows.where((e) => e.date.startsWith(s.year)).toList();
+    var best = 0;
+    for (final x in widget.store.people) {
+      final n = compareTs(rows, _tsDocs(_appDocs(x.cf, year))).pairs.length;
+      if (n > best) {
+        best = n;
+        s.cf = x.cf;
+        s.cfGuessed = true;
+      }
+    }
+  }
+
   Future<void> _pick() async {
-    final files = await pickAny(const ['csv', 'xlsx'], multiple: true);
+    final files = await pickAny(const ['csv', 'xls', 'xlsx'], multiple: true);
     if (files.isEmpty) return;
     final out = <({String name, TsList? list, String? err})>[];
     for (final f in files) {
       try {
         final bytes = await f.readAsBytes();
-        // Excel (.xlsx) è uno zip: comincia con "PK", qualunque sia il nome del file
+        // il tipo si riconosce dal contenuto, qualunque sia il nome del file:
+        // Excel .xlsx è uno zip («PK»), Excel .xls (quello del Sistema TS) è un contenitore OLE
         final isXlsx = bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B;
         final list = isXlsx
             ? parseTsSheet(readXlsxRows(bytes), f.name)
-            : parseTsCsv(utf8.decode(bytes, allowMalformed: true), f.name);
+            : isOleFile(bytes)
+                ? parseTsSheet(readXlsRows(bytes), f.name)
+                : parseTsCsv(utf8.decode(bytes, allowMalformed: true), f.name);
+        if (list != null) _guessPerson(list);
         out.add(list == null
             ? (
                 name: f.name,
@@ -191,8 +219,8 @@ class _TsCheckCardState extends State<TsCheckCard> {
                     '«Partita IVA» e «Tipologia»).'
               )
             : (name: f.name, list: list, err: null));
-      } catch (_) {
-        out.add((name: f.name, list: null, err: 'Non riesco a leggere questo file.'));
+      } catch (e) {
+        out.add((name: f.name, list: null, err: 'Non riesco a leggere questo file ($e).'));
       }
     }
     setState(() => results
@@ -216,7 +244,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
         const SizedBox(height: 6),
         Text(
             'Scarica dal sito dell’Agenzia delle Entrate o del Sistema Tessera Sanitaria l’elenco delle spese '
-            'sanitarie (CSV) o il foglio Excel del precompilato e aprilo qui: l’app trova le spese che mancano, '
+            'sanitarie (Excel .xls o CSV, una persona alla volta) o il foglio Excel del precompilato e aprilo qui: l’app trova le spese che mancano, '
             'quelle in più e gli importi diversi (rigo E1). Non viene salvato nulla.',
             style: TextStyle(color: p.muted, fontSize: 13)),
         const SizedBox(height: 8),
@@ -240,29 +268,36 @@ class _TsCheckCardState extends State<TsCheckCard> {
       return Notice('${r.name}: ${r.err}', bad: true);
     }
     final s = r.list!;
+    final chooser = DropdownButtonFormField<String>(
+      key: ValueKey('${r.name}-${s.cf}'),
+      isExpanded: true,
+      initialValue: store.people.any((x) => x.cf == s.cf) ? s.cf : null,
+      decoration: InputDecoration(
+          labelText: 'Di chi è questo elenco?',
+          helperText: s.cfGuessed ? 'Scelta dall’app: è la persona con più spese che corrispondono' : null),
+      items: [for (final x in store.people) DropdownMenuItem(value: x.cf, child: Text(x.label))],
+      onChanged: (v) => setState(() {
+        s.cf = v ?? '';
+        s.cfGuessed = false;
+      }),
+    );
+    final fromName = s.cf.isNotEmpty && !s.cfGuessed && r.name.toUpperCase().contains(s.cf);
     final head = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(s.cf.isEmpty ? 'Persona non riconosciuta' : (store.personName(s.cf).isEmpty ? s.cf : store.personName(s.cf)),
-          style: const TextStyle(fontWeight: FontWeight.w600)),
-      Text('${s.cf} · ${s.year} · ${r.name}', style: TextStyle(fontFamily: fontMono, fontSize: 11.5, color: p.muted)),
+      if (fromName) ...[
+        Text(store.personName(s.cf).isEmpty ? s.cf : store.personName(s.cf),
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text('${s.cf} · ${s.year} · ${r.name}', style: TextStyle(fontFamily: fontMono, fontSize: 11.5, color: p.muted)),
+      ] else ...[
+        Text('${s.year} · ${r.name}', style: TextStyle(fontFamily: fontMono, fontSize: 11.5, color: p.muted)),
+        chooser,
+      ],
     ]);
-    if (s.cf.isEmpty) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        head,
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Di chi è questo elenco?'),
-          items: [for (final x in store.people) DropdownMenuItem(value: x.cf, child: Text(x.label))],
-          onChanged: (v) => setState(() => s.cf = v ?? ''),
-        ),
-      ]);
-    }
+    if (s.cf.isEmpty) return head;
     final year = int.tryParse(s.year) ?? widget.year;
-    final app = store.expenses.where((e) => e.cf == s.cf && e.fiscalYear == year && e.category == 'E1').toList();
+    final app = _appDocs(s.cf, year);
     final d = s.rows.where((e) => e.date.startsWith(s.year)).toList();
     final other = s.rows.where((e) => !e.date.startsWith(s.year)).toList();
-    final m = compareTs(d, [
-      for (final e in app) TsDoc(e.id, e.date, e.amount, e.admitted, e.refunded, e.supplier, e.supplierVat),
-    ]);
+    final m = compareTs(d, _tsDocs(app));
     final g = d.fold<double>(0, (a, e) => a + e.detrAmount);
     final h = app.fold<double>(0, (a, e) => a + e.admitted);
     final ref = app.fold<double>(0, (a, e) => a + e.refunded);
@@ -337,7 +372,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
       group('Emessi in un altro anno (non controllati)', other.length, [
         for (final e in other) line(e.date, tsShortName(e.name), e.detrAmount, sub: 'pagato il ${isoToIt(e.datePay)}'),
       ]),
-      group('Nel precompilato ma non detraibili', m.notDed.length,
+      group('Nel file ma fuori dal rigo E1 (non detraibili o veterinarie)', m.notDed.length,
           [for (final e in m.notDed) line(e.datePay, tsShortName(e.name), e.total)]),
       if (m.missing.isEmpty && diff.isEmpty && m.extra.isEmpty)
         const Padding(

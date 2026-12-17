@@ -21,6 +21,9 @@ class TsRow {
 
 class TsList {
   String cf;
+
+  /// Vero se la persona non è scritta nel file ed è stata scelta dall'app (quella con più spese corrispondenti).
+  bool cfGuessed = false;
   final String year;
   final List<TsRow> rows;
   final String fileName;
@@ -40,15 +43,19 @@ String _mostYear(List<TsRow> rows) {
   return keys.isEmpty ? '' : keys.first;
 }
 
+bool _vet(String type) => RegExp(r'^FV\b', caseSensitive: false).hasMatch(type.trim());
+
 void _finish(TsRow e, {bool sheet = false}) {
   if (!(e.total >= 0)) e.total = round2(e.items.fold<double>(0, (s, t) => s + t.amount));
-  final det = e.items.where((t) => sheet ? t.detr == 'SI' : RegExp(r'^SI$', caseSensitive: false).hasMatch(t.detr));
+  // le spese veterinarie (FV) vanno al rigo E8 codice 29, non al rigo E1 che si confronta
+  final det = e.items
+      .where((t) => !_vet(t.type) && (sheet ? t.detr == 'SI' : RegExp(r'^SI$', caseSensitive: false).hasMatch(t.detr)));
   final sum = det.fold<double>(0, (s, t) => s + t.amount);
   e.detrAmount = round2(sheet ? (sum < 0 ? 0 : sum) : sum);
   if (sheet) {
     e.detr = e.detrAmount <= 0
         ? 'NO'
-        : e.items.any((t) => t.detr == 'NO')
+        : e.items.any((t) => t.detr == 'NO' || _vet(t.type))
             ? 'Parzialmente'
             : 'SI';
   }

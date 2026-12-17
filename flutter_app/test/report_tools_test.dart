@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scan730/core/export/simple_pdf.dart';
 import 'package:scan730/core/ts/ts_compare.dart';
+import 'package:scan730/core/ts/xls.dart';
 import 'package:scan730/core/ts/xlsx.dart';
 import 'package:scan730/data/export.dart';
 import 'package:scan730/data/models.dart';
@@ -80,6 +81,37 @@ void main() {
       final l = parseTsSheet(rows, 'precompilato_RSSMRA80A01H501U.xlsx')!;
       expect(canon(sum(l)), canon(ref['sheet']));
       expect(canon(cmp(l)), canon(ref['cmpSheet']));
+    });
+    test('Excel .xls del Sistema TS (formato 97-2003) letto come xlrd', () {
+      // file inventato con la stessa struttura di «documenti_di_spesa.xls»; il JSON è la lettura di xlrd
+      final b = File('test/fixtures/documenti_di_spesa_prova.xls').readAsBytesSync();
+      expect(isOleFile(b), isTrue);
+      final rows = readXlsRows(b);
+      final ref = jsonDecode(File('test/fixtures/documenti_di_spesa_prova.json').readAsStringSync()) as List;
+      List trim(List r) {
+        final l = [...r];
+        while (l.isNotEmpty && l.last == '') {
+          l.removeLast();
+        }
+        return l;
+      }
+
+      expect(rows.length, ref.length);
+      for (var i = 0; i < ref.length; i++) {
+        expect(canon(trim(rows[i])), canon(trim(ref[i] as List)), reason: 'riga $i');
+      }
+      final l = parseTsSheet(rows, 'documenti_di_spesa_prova.xls')!;
+      expect(l.cf, '');
+      expect(l.year, '2026');
+      expect(l.rows.length, 160);
+      expect(l.rows.fold<double>(0, (s, e) => s + e.total), closeTo(11706.56, 0.005));
+      // le voci AA (non detraibili) e FV (veterinarie, rigo E8) restano fuori dal rigo E1
+      for (final e in l.rows) {
+        final e1 = e.items
+            .where((t) => !t.type.startsWith('AA') && !t.type.startsWith('FV'))
+            .fold<double>(0, (s, t) => s + t.amount);
+        expect(e.detrAmount, closeTo(e1, 0.005));
+      }
     });
     test('un file qualsiasi non è un elenco di spese', () {
       expect(parseTsCsv('a;b;c\n1;2;3', 'x.csv'), isNull);

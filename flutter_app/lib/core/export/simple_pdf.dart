@@ -499,18 +499,25 @@ class SimplePdf {
   final List<_Image> _images = [];
   bool _bold = false;
   double _size = 10;
-  double _gray = 0;
+  (double, double, double) _rgb = (0, 0, 0);
+  int _page = 0;
 
   SimplePdf() {
     addPage();
   }
 
-  StringBuffer get _cur => _pages.last;
+  StringBuffer get _cur => _pages[_page];
 
   void addPage() {
     _pages.add(StringBuffer());
     _pageImages.add({});
+    _page = _pages.length - 1;
   }
+
+  int get pageCount => _pages.length;
+
+  /// Torna a scrivere su una pagina già creata (ad esempio per i piè di pagina con il numero totale).
+  void usePage(int i) => _page = i;
 
   void font({bool? bold, double? size}) {
     if (bold != null) _bold = bold;
@@ -518,7 +525,39 @@ class SimplePdf {
   }
 
   /// Grigio del testo: 0 nero, 1 bianco.
-  void gray(double g) => _gray = g;
+  void gray(double g) => _rgb = (g, g, g);
+
+  /// Colore del testo (componenti da 0 a 1).
+  void color(double r, double g, double b) => _rgb = (r, g, b);
+
+  String _c((double, double, double) c) => '${_num(c.$1)} ${_num(c.$2)} ${_num(c.$3)}';
+
+  /// Rettangolo pieno; con [radius] gli angoli sono arrotondati.
+  void rect(double x, double y, double w, double h, (double, double, double) fill, {double radius = 0}) {
+    if (radius <= 0) {
+      _cur.write('${_c(fill)} rg ${_num(x * _k)} ${_num((pageH - y - h) * _k)} ${_num(w * _k)} ${_num(h * _k)} re f\n');
+      return;
+    }
+    final r = radius.clamp(0, w < h ? w / 2 : h / 2).toDouble();
+    const q = 0.5523; // approssimazione del quarto di cerchio
+    double px(double v) => v * _k;
+    double py(double v) => (pageH - v) * _k;
+    final b = StringBuffer('${_c(fill)} rg ')
+      ..write('${_num(px(x + r))} ${_num(py(y))} m ')
+      ..write('${_num(px(x + w - r))} ${_num(py(y))} l ')
+      ..write('${_num(px(x + w - r + r * q))} ${_num(py(y))} ${_num(px(x + w))} ${_num(py(y + r - r * q))} '
+          '${_num(px(x + w))} ${_num(py(y + r))} c ')
+      ..write('${_num(px(x + w))} ${_num(py(y + h - r))} l ')
+      ..write('${_num(px(x + w))} ${_num(py(y + h - r + r * q))} ${_num(px(x + w - r + r * q))} ${_num(py(y + h))} '
+          '${_num(px(x + w - r))} ${_num(py(y + h))} c ')
+      ..write('${_num(px(x + r))} ${_num(py(y + h))} l ')
+      ..write('${_num(px(x + r - r * q))} ${_num(py(y + h))} ${_num(px(x))} ${_num(py(y + h - r + r * q))} '
+          '${_num(px(x))} ${_num(py(y + h - r))} c ')
+      ..write('${_num(px(x))} ${_num(py(y + r))} l ')
+      ..write('${_num(px(x))} ${_num(py(y + r - r * q))} ${_num(px(x + r - r * q))} ${_num(py(y))} '
+          '${_num(px(x + r))} ${_num(py(y))} c f\n');
+    _cur.write(b.toString());
+  }
 
   /// Larghezza del testo in millimetri con il carattere corrente.
   double width(String s, {bool? bold, double? size}) {
@@ -542,10 +581,10 @@ class SimplePdf {
 
   String _num(double v) => v.toStringAsFixed(2);
 
-  /// Scrive [s] con la linea di base a [y] mm dall'alto. [align]: 'left', 'right' (x è il bordo destro).
+  /// Scrive [s] con la linea di base a [y] mm dall'alto. [align]: 'left', 'right' (x è il bordo destro), 'center'.
   void text(String s, double x, double y, {String align = 'left'}) {
     if (s.isEmpty) return;
-    final xx = align == 'right' ? x - width(s) : x;
+    final xx = align == 'right' ? x - width(s) : (align == 'center' ? x - width(s) / 2 : x);
     final bytes = _ansi(s);
     final esc = StringBuffer();
     for (final b in bytes) {
@@ -557,12 +596,13 @@ class SimplePdf {
         esc.writeCharCode(b);
       }
     }
-    _cur.write('BT /${_bold ? 'F2' : 'F1'} ${_num(_size)} Tf ${_num(_gray)} g '
+    _cur.write('BT /${_bold ? 'F2' : 'F1'} ${_num(_size)} Tf ${_c(_rgb)} rg '
         '${_num(xx * _k)} ${_num((pageH - y) * _k)} Td ($esc) Tj ET\n');
   }
 
-  void line(double x1, double y1, double x2, double y2, {double gray = 0.6, double w = 0.2}) {
-    _cur.write('${_num(gray)} G ${_num(w * _k)} w ${_num(x1 * _k)} ${_num((pageH - y1) * _k)} m '
+  void line(double x1, double y1, double x2, double y2,
+      {double gray = 0.6, double w = 0.2, (double, double, double)? rgb}) {
+    _cur.write('${_c(rgb ?? (gray, gray, gray))} RG ${_num(w * _k)} w ${_num(x1 * _k)} ${_num((pageH - y1) * _k)} m '
         '${_num(x2 * _k)} ${_num((pageH - y2) * _k)} l S\n');
   }
 
@@ -588,7 +628,7 @@ class SimplePdf {
   void _place(_Image img, double x, double y, double w, double h) {
     _images.add(img);
     final n = _images.length;
-    _pageImages.last.add(n);
+    _pageImages[_page].add(n);
     _cur.write('q ${_num(w * _k)} 0 0 ${_num(h * _k)} ${_num(x * _k)} ${_num((pageH - y - h) * _k)} cm /Im$n Do Q\n');
   }
 
