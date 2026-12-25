@@ -30,6 +30,27 @@ class OcrService {
 
   SendPort? _worker;
   Future<void>? _starting;
+  Future<void>? _handLoading;
+
+  /// Modello per la scrittura a mano (PaddleOCR v5 per le lingue latine): si carica solo la prima volta che serve.
+  Future<void> _loadHand() => _handLoading ??= () async {
+        await warmUp();
+        final rec = (await rootBundle.load('assets/models/rec_hand.onnx')).buffer.asUint8List();
+        final chars = await rootBundle.loadString('assets/models/chars_hand.json');
+        final reply = ReceivePort();
+        _worker!.send([
+          'hand',
+          reply.sendPort,
+          TransferableTypedData.fromList([rec]),
+          chars
+        ]);
+        final r = await reply.first;
+        if (r is String) throw OrtException(r);
+      }()
+          .catchError((Object e) {
+        _handLoading = null;
+        throw e;
+      });
 
   Future<void> _start() async {
     final det = (await rootBundle.load('assets/models/det.onnx')).buffer.asUint8List();
@@ -54,19 +75,22 @@ class OcrService {
       });
 
   /// Legge una foto (byte JPEG/PNG). [onStatus] riceve messaggio e avanzamento 0..1.
-  Future<OcrOutput> read(Uint8List encoded, {void Function(String msg, double p)? onStatus}) async {
+  /// Con [hand] usa il modello per la scrittura a mano.
+  Future<OcrOutput> read(Uint8List encoded, {void Function(String msg, double p)? onStatus, bool hand = false}) async {
     onStatus?.call('Preparo la foto…', 0.05);
     final img = await decodeImage(encoded);
-    return readImage(img, onStatus: onStatus);
+    return readImage(img, onStatus: onStatus, hand: hand);
   }
 
   /// Legge un'immagine già decodificata (ad esempio una pagina di PDF).
-  Future<OcrOutput> readImage(RgbaImage img, {void Function(String msg, double p)? onStatus}) async {
-    onStatus?.call('Carico il motore di lettura…', 0.15);
+  Future<OcrOutput> readImage(RgbaImage img, {void Function(String msg, double p)? onStatus, bool hand = false}) async {
+    onStatus?.call(hand ? 'Carico la lettura della scrittura a mano…' : 'Carico il motore di lettura…', 0.15);
     await warmUp();
+    if (hand) await _loadHand();
     final reply = ReceivePort();
     _worker!.send([
       reply.sendPort,
+      hand,
       img.width,
       img.height,
       TransferableTypedData.fromList([img.data])
@@ -117,13 +141,15 @@ Future<RgbaImage> decodeImage(Uint8List bytes, {int maxSide = 3200}) async {
 void _workerMain(List<Object?> args) {
   final ready = args[0] as SendPort;
   final PaddleOcr ocr;
+  PaddleOcr? handOcr;
+  late final OrtRuntime rt;
   try {
-    final rt = OrtRuntime.open();
-    final det = rt.load((args[1] as TransferableTypedData).materialize().asUint8List());
+    rt = OrtRuntime.open();
+    final detSession = rt.load((args[1] as TransferableTypedData).materialize().asUint8List());
     final rec = rt.load((args[2] as TransferableTypedData).materialize().asUint8List());
     final dict = jsonDecode(args[3] as String) as Map<String, Object?>;
     ocr = PaddleOcr(
-      det: det.run,
+      det: detSession.run,
       rec: rec.run,
       idx: (dict['idx'] as List).cast<int>(),
       ch: (dict['ch'] as List).cast<String>(),
@@ -136,18 +162,36 @@ void _workerMain(List<Object?> args) {
   ready.send(port.sendPort);
   port.listen((m) {
     final msg = m as List;
+    if (msg[0] == 'hand') {
+      final r = msg[1] as SendPort;
+      try {
+        final rec = rt.load((msg[2] as TransferableTypedData).materialize().asUint8List());
+        final dict = jsonDecode(msg[3] as String) as Map<String, Object?>;
+        handOcr ??= PaddleOcr(
+          det: ocr.det,
+          rec: rec.run,
+          idx: (dict['idx'] as List).cast<int>(),
+          ch: (dict['ch'] as List).cast<String>(),
+        );
+        r.send(true);
+      } catch (e) {
+        r.send('Il modello per la scrittura a mano non si avvia: $e');
+      }
+      return;
+    }
     final reply = msg[0] as SendPort;
     try {
       final sw = Stopwatch()..start();
+      final reader = msg[1] == true ? (handOcr ?? ocr) : ocr;
       final img =
-          RgbaImage(msg[1] as int, msg[2] as int, (msg[3] as TransferableTypedData).materialize().asUint8List());
-      var best = ocr.read(img, onStatus: (s, p) => reply.send(['status', s, p]));
+          RgbaImage(msg[2] as int, msg[3] as int, (msg[4] as TransferableTypedData).materialize().asUint8List());
+      var best = reader.read(img, onStatus: (s, p) => reply.send(['status', s, p]));
       var rot = 0;
       // poche righe lette: la foto è probabilmente girata di lato, si provano le altre orientazioni
       if (best.lines.length < 4) {
         for (final k in const [1, 3, 2]) {
           reply.send(['status', 'Provo a girare la foto…', 0.9]);
-          final r = ocr.read(rotate90(img, k));
+          final r = reader.read(rotate90(img, k));
           if (_score(r) > _score(best) * 1.3) {
             best = r;
             rot = k;

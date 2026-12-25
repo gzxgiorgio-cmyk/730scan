@@ -56,4 +56,22 @@ void main() {
       'Visita specialistica urologica; Ecografia addome inferiore',
     );
   });
+
+  test('ricevuta scritta a mano: data attaccata e totale senza virgola', () {
+    // testo inventato, come lo legge il modello per la scrittura a mano
+    const t = 'Dott ROSSI ANNA  Odontoiatra\n'
+        'Partita IVA 01234567890  Data  141220.26  RICEVUTA n. 12\n'
+        'C.F. RSSMRA80A01H501U\n'
+        'DESCRIZIONE DELLA PRESTAZIONE SANITARIA O DELLA CESSIONE  IMPORTO\n'
+        'VISITA DI CONTROLLO  58,00  90,00\n'
+        'RITENUTA D\'ACCONTO  BONIFICO  TOTALE  E14800\n'
+        'Bollo  IVA  %  200\n'
+        'da Pagare €  150.  co\n';
+    final r = parseDocument(t, known: const ['RSSMRA80A01H501U'], year: 2026);
+    expect(r.date, '2026-12-14');
+    expect(r.amount, 150);
+    expect(r.summary.toLowerCase(), isNot(contains('cessione')));
+    expect(handwritingFix('Data 1412120.26'), 'Data 14/12/2026');
+    expect(handwritingFix('Totale 25,50'), 'Totale 25,50');
+  });
 }

@@ -1156,7 +1156,10 @@ String tableSummary(List<String> e, String supplier) {
 
   // testo sulla stessa riga dell'intestazione, dopo «Descrizione»
   final m = _tabDesc.firstMatch(e[h])!;
-  final inline = _tidyItem(e[h].substring(m.end).replaceAll(_tabColWords, ' '));
+  // nei moduli prestampati («Descrizione della prestazione sanitaria o della cessione») il resto è il titolo
+  final inline = RegExp(r'cessione|sanitari', caseSensitive: false).hasMatch(e[h])
+      ? ''
+      : _tidyItem(e[h].substring(m.end).replaceAll(_tabColWords, ' '));
   if (ok(inline)) {
     add(items, inline);
     lastIsItem = true;
@@ -1560,6 +1563,26 @@ final _versTot = RegExp(
   r'totale\s*(versat|contribut|versament)|contribut\w*\s*versat|importo\s*versat|totale\s*complessiv|versamenti\s*dell.?\s*anno',
 );
 
+// Ricevute scritte a mano: data senza separatori dopo «Data» («141220.26») e totali senza virgola
+// («TOTALE E14800», «da Pagare € 150. co»), che altrimenti si perdono o diventano importi enormi.
+final _handDate = RegExp(r'(\bdata\b[^\d\n]{0,8})(\d{2})[ .]?(\d{2})[ .]?\d?[ .]?20[ .]?(\d{2})(?!\d)', caseSensitive: false);
+final _handTotLine = RegExp(r'da\s*pagare|totale', caseSensitive: false);
+final _handCents = RegExp(r'(?<![\d.,])[€eE]?\s?(\d{1,4})(?:[.,]\s*|\s+)(?:00|oo|co|0o|o0|c0)(?![\w])');
+final _handGlued = RegExp(r'(?<![\d.,])[€E]?(\d{3,4})00(?!\d)');
+
+String handwritingFix(String text) => text.split('\n').map((l) {
+      var x = l.replaceAllMapped(_handDate, (m) {
+        final d = int.parse(m.group(2)!), mo = int.parse(m.group(3)!);
+        if (d < 1 || d > 31 || mo < 1 || mo > 12) return m.group(0)!;
+        return '${m.group(1)}${m.group(2)}/${m.group(3)}/20${m.group(4)}';
+      });
+      if (_handTotLine.hasMatch(x) && !AMT_RE.hasMatch(stripDates(x))) {
+        x = x.replaceAllMapped(_handCents, (m) => ' ${m.group(1)},00');
+        if (!AMT_RE.hasMatch(stripDates(x))) x = x.replaceAllMapped(_handGlued, (m) => ' ${m.group(1)},00');
+      }
+      return x;
+    }).join('\n');
+
 /// Analizza il testo letto dall'OCR.
 /// [known]: codici fiscali delle persone note. [year]: anno fiscale (date oltre l'anno successivo scartate).
 /// [forcedType]: tipo di documento scelto dall'utente, se c'è. [posText]: testo dello scontrino POS allegato.
@@ -1571,7 +1594,7 @@ ParsedDocument parseDocument(
   String? posText,
 }) {
   final y = year ?? DateTime.now().year;
-  var e = replaceAllGroups(text, _dateGlued, r'$1 ');
+  var e = handwritingFix(replaceAllGroups(text, _dateGlued, r'$1 '));
   final whole = e;
   e = e.replaceAllMapped(_euroAsSix, (m) {
     final full = m.group(0)!, t = m.group(1)!;

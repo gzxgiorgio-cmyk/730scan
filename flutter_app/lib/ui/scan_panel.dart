@@ -18,6 +18,9 @@ class ScanPanel extends StatefulWidget {
   final int fiscalYear;
   final void Function(Expense e, int ms) onRead;
   final VoidCallback onCancel;
+
+  /// Documento scritto a mano: si legge con il modello adatto alla calligrafia.
+  final bool hand;
   const ScanPanel({
     super.key,
     required this.store,
@@ -25,6 +28,7 @@ class ScanPanel extends StatefulWidget {
     required this.fiscalYear,
     required this.onRead,
     required this.onCancel,
+    this.hand = false,
   });
 
   @override
@@ -100,10 +104,10 @@ class _ScanPanelState extends State<ScanPanel> {
           out = OcrOutput(pg.text, pg.text, pg.text.split('\n').length, sw.elapsedMilliseconds, 0);
         } else {
           _status('Il PDF è una scansione: lettura OCR…', 0.2);
-          out = await OcrService.instance.readImage(pg.image, onStatus: _status);
+          out = await OcrService.instance.readImage(pg.image, onStatus: _status, hand: widget.hand);
         }
       } else {
-        out = await OcrService.instance.read(bytes, onStatus: _status);
+        out = await OcrService.instance.read(bytes, onStatus: _status, hand: widget.hand);
       }
       if (!mounted) return;
       final known = widget.store.people.map((p) => p.cf).where((cf) => cf.isNotEmpty).toList();
@@ -201,15 +205,18 @@ class ScanPage extends StatelessWidget {
   final Store store;
   final String imagePath;
   final int fiscalYear;
-  const ScanPage({super.key, required this.store, required this.imagePath, required this.fiscalYear});
+  final bool hand;
+  const ScanPage(
+      {super.key, required this.store, required this.imagePath, required this.fiscalYear, this.hand = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Nuovo documento')),
+        appBar: AppBar(title: Text(hand ? 'Documento scritto a mano' : 'Nuovo documento')),
         body: ScanPanel(
           store: store,
           imagePath: imagePath,
           fiscalYear: fiscalYear,
+          hand: hand,
           onCancel: () => Navigator.of(context).pop(),
           onRead: (e, ms) => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
             builder: (_) => VerifyPage(store: store, expense: e, isNew: true, readMs: ms),

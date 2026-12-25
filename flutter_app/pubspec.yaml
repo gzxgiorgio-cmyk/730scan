@@ -26,6 +26,8 @@ flutter:
     - assets/models/det.onnx
     - assets/models/rec.onnx
     - assets/models/chars.json
+    - assets/models/rec_hand.onnx
+    - assets/models/chars_hand.json
   fonts:
     - family: Plex
       fonts:

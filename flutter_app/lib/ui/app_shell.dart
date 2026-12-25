@@ -32,6 +32,7 @@ class _AppShellState extends State<AppShell> {
   late int year = widget.store.years.first;
   String? selectedId; // documento aperto nel pannello di destra (PC)
   String? scanning; // foto in lettura nel pannello di destra (PC)
+  bool scanningHand = false; // la foto in lettura è scritta a mano
   Expense? draft; // documento appena letto, da verificare (PC)
   int? draftMs;
   late final ImagePicker picker = widget.picker ?? ImagePicker();
@@ -39,9 +40,11 @@ class _AppShellState extends State<AppShell> {
   Store get store => widget.store;
 
   /// Nuovo documento: foto, galleria, PDF o inserimento a mano. Con [source] si salta la scelta.
+  /// Con [source] 'hand' il documento è scritto a mano: si sceglie poi da dove prendere la foto.
   Future<void> _scan({String? source}) async {
     final canCamera = picker.supportsImageSource(ImageSource.camera);
     var src = source;
+    var hand = false;
     if (src == null) {
       src = await showModalBottomSheet<String>(
         context: context,
@@ -66,6 +69,12 @@ class _AppShellState extends State<AppShell> {
               onTap: () => Navigator.pop(c, 'file'),
             ),
             ListTile(
+              leading: const Icon(Icons.draw_outlined),
+              title: const Text('Documento scritto a mano'),
+              subtitle: const Text('Ricevute compilate a penna: lettura adatta alla calligrafia'),
+              onTap: () => Navigator.pop(c, 'hand'),
+            ),
+            ListTile(
               leading: const Icon(Icons.edit_note),
               title: const Text('Inserisci senza foto'),
               onTap: () => Navigator.pop(c, 'manual'),
@@ -77,6 +86,34 @@ class _AppShellState extends State<AppShell> {
       if (src == null) return;
     }
     if (src == 'manual') return _manual();
+    if (src == 'hand') {
+      hand = true;
+      if (!mounted) return;
+      src = canCamera
+          ? await showModalBottomSheet<String>(
+              context: context,
+              showDragHandle: true,
+              builder: (c) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const ListTile(
+                      title: Text('Documento scritto a mano', style: TextStyle(fontWeight: FontWeight.w600))),
+                  ListTile(
+                    leading: const Icon(Icons.photo_camera_outlined),
+                    title: const Text('Scatta una foto'),
+                    onTap: () => Navigator.pop(c, 'camera'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.photo_library_outlined),
+                    title: const Text('Scegli dalla galleria'),
+                    onTap: () => Navigator.pop(c, 'gallery'),
+                  ),
+                  const SizedBox(height: 8),
+                ]),
+              ),
+            )
+          : 'file';
+      if (src == null || !mounted) return;
+    }
     String? path;
     try {
       if (src == 'file') {
@@ -110,12 +147,13 @@ class _AppShellState extends State<AppShell> {
       setState(() {
         tab = 0;
         scanning = p;
+        scanningHand = hand;
         draft = null;
         selectedId = null;
       });
     } else {
       await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => ScanPage(store: store, imagePath: p, fiscalYear: year),
+        builder: (_) => ScanPage(store: store, imagePath: p, fiscalYear: year, hand: hand),
       ));
     }
   }
@@ -340,6 +378,12 @@ class _AppShellState extends State<AppShell> {
             ),
             const SizedBox(height: 6),
             OutlinedButton.icon(
+              onPressed: () => _scan(source: 'hand'),
+              icon: const Icon(Icons.draw_outlined),
+              label: const Text('Scritto a mano'),
+            ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
               onPressed: () => _scan(source: 'manual'),
               icon: const Icon(Icons.edit_note),
               label: const Text('Senza foto'),
@@ -392,6 +436,7 @@ class _AppShellState extends State<AppShell> {
         store: store,
         imagePath: s,
         fiscalYear: year,
+        hand: scanningHand,
         onRead: (e, ms) => setState(() {
           scanning = null;
           draft = e;
