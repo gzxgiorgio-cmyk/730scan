@@ -999,7 +999,7 @@ String _cleanDesc(String e) {
   return a.join(' ').replaceAll(RegExp(r'^[^A-Za-zÀ-ù]+|[\s.\-–:,;]+$'), '').trim();
 }
 
-bool _descOk(String e) {
+bool descOk(String e) {
   final t = letterCount(e);
   return t >= 8 &&
       e.split(RegExp(r'\s+')).length >= 2 &&
@@ -1014,6 +1014,179 @@ final _descHead = RegExp(
   r'^(descrizione|oggetto|causale|dettaglio)\b',
   caseSensitive: false,
 );
+
+// Prestazione letta dalla tabella delle voci della fattura: la riga d'intestazione con «Descrizione»
+// (o «Prestazione») e le colonne di quantità e prezzi, poi le righe con un importo fino ai totali.
+final _tabDesc = RegExp(r'\b(descrizione|prestazion[ei])\b', caseSensitive: false);
+final _tabCols = RegExp(r'q\.?\s*t[aà]\b|quantit|prezzo|importo|\biva\b|codice|\bdente\b', caseSensitive: false);
+final _tabNotItems =
+    RegExp(r'aliquota|imponibil|imposta|codice\s*iva|dettaglio\s*(importi|pagament)', caseSensitive: false);
+final _tabStop =
+    RegExp(r'operazione\s*esente|esente\s*iva|dettaglio\s*importi|codice\s*iva|^\s*note\b', caseSensitive: false);
+final _tabColWords = RegExp(
+  r'\b(descrizione|prestazion[ei]|q\.?\s*t[aà]|quantit[aà]|prezzo|unit\w*|sconto|importo|iva|codice|cod|dente|totale|tariffa|onorario|tipo|prodotto|finale|detraibile|numero)\b\.*',
+  caseSensitive: false,
+);
+final _tabDoctor = RegExp(r'\s*\b(effettuat\w*|eseguit\w*|appuntament\w*|erogat\w*)\b.*$', caseSensitive: false);
+final _tabPerson = RegExp(r'dott|\bdr\b|fisioterapist|\bsig\.', caseSensitive: false);
+final _tabCont = RegExp(r'^(del|della|delle|dello|dei|degli|di|da|per|con|come|e|ed|in|al|alla|allo|sul|sulla)\b',
+    caseSensitive: false);
+final _tabTailWord =
+    RegExp(r'^(e|€|-|[A-Z]|[A-Z]\d{1,2}|del|della|delle|dei|di|da|per|con|ed|in|al)$', caseSensitive: false);
+const _glueWords = {
+  'ECOGRAFIA',
+  'ECOGRAFICA',
+  'ECOGRAFICO',
+  'VISITA',
+  'SPECIALISTICA',
+  'SPECIALISTICO',
+  'SEDUTA',
+  'TRATTAMENTO',
+  'RIABILITAZIONE',
+  'VALUTAZIONE',
+  'PAVIMENTO',
+  'PELVICO',
+  'PROSTATICA',
+  'TRANSRETTALE',
+  'UROLOGICA',
+  'FISIATRICA',
+  'CARDIOLOGICA',
+  'ORTOPEDICA',
+  'DERMATOLOGICA',
+  'GINECOLOGICA',
+  'OCULISTICA',
+  'ADDOME',
+  'INFERIORE',
+  'SUPERIORE',
+  'COMPLETO',
+  'COMPLETA',
+  'CONTRASTO',
+  'CONTROLLO',
+  'ESAME',
+  'ELETTROCARDIOGRAMMA',
+  'DOPPLER',
+  'TIROIDE',
+  'MAMMARIA',
+  'RENALE',
+  'PRIMA',
+  'SUCCESSIVA',
+  'PER',
+  'LA',
+  'LE',
+  'IL',
+  'DI',
+  'DA',
+  'DEL',
+  'DELLA',
+  'DELLE',
+  'CON',
+  'SENZA',
+  'E',
+  'ED',
+  'IN',
+  'AL',
+  'TC',
+  'RM',
+  'RX',
+  'ECG',
+};
+const _acronyms = {'TC', 'RM', 'RX', 'ECG', 'TAC', 'MOC', 'RMN'};
+
+/// Parole in maiuscolo incollate dall'OCR («ECOGRAFIAPROSTATICA»): si separano solo se si scompongono
+/// tutte in parole note e almeno una è lunga, così «ALLE» o «PERLA» restano come sono.
+String _unglue(String w) {
+  if (w == 'PERLA') return 'PER LA';
+  if (w.length < 6 || !RegExp(r'^[A-Z]+$').hasMatch(w) || _glueWords.contains(w)) return w;
+  final best = List<List<String>?>.filled(w.length + 1, null);
+  best[0] = [];
+  for (var i = 1; i <= w.length; i++) {
+    for (var j = 0; j < i; j++) {
+      final prev = best[j];
+      final piece = w.substring(j, i);
+      if (prev == null || !_glueWords.contains(piece)) continue;
+      if (best[i] == null || prev.length + 1 < best[i]!.length) best[i] = [...prev, piece];
+    }
+  }
+  final r = best[w.length];
+  return r != null && r.length >= 2 && r.any((x) => x.length >= 5) ? r.join(' ') : w;
+}
+
+String _tidyItem(String raw) {
+  var t = _cleanDesc(raw.replaceFirst(_tabDoctor, ''));
+  t = t.split(' ').map(_unglue).join(' ');
+  // codici di voce o IVA (TC021, C0079, E10), cifre attaccate alle parole, simboli dell'euro letti come «e»
+  t = t
+      .split(' ')
+      .where((x) => !RegExp(r'^[A-Z]{1,4}\d{2,}[A-Z]?$').hasMatch(x) && !RegExp(r"^[A-Za-z€]?\d[\d.,']*$").hasMatch(x))
+      .map((x) => x.replaceFirst(RegExp(r'(?<=[A-Za-zÀ-ù]{4})\d+$'), ''))
+      .join(' ');
+  final p = t.indexOf('(');
+  if (p > 0 && descOk(t.substring(0, p).trim())) t = t.substring(0, p);
+  final a = t.split(' ').where((x) => x.isNotEmpty).toList();
+  while (a.isNotEmpty && _tabTailWord.hasMatch(a.last)) {
+    a.removeLast();
+  }
+  // in testa: simboli e la colonna «detraibile» (Sì / No)
+  while (a.isNotEmpty && RegExp(r'^(-|[^A-Za-zÀ-ù]+|no|si|sì)$', caseSensitive: false).hasMatch(a.first)) {
+    a.removeAt(0);
+  }
+  t = a.join(' ').replaceAll(RegExp(r'[\s.\-–:,;]+$'), '').trim();
+  if (!RegExp(r'[a-zà-ù]').hasMatch(t) && t.isNotEmpty) {
+    // tutto maiuscolo: in minuscolo con l'iniziale maiuscola, tenendo le sigle
+    t = t.split(' ').map((x) => _acronyms.contains(x) ? x : x.toLowerCase()).join(' ');
+  }
+  return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
+}
+
+String tableSummary(List<String> e, String supplier) {
+  final h = e.indexWhere((x) =>
+      _tabDesc.hasMatch(x) &&
+      (_tabCols.hasMatch(x.replaceFirst(_tabDesc, ' ')) || _descHead.hasMatch(x.trim())) &&
+      !_tabNotItems.hasMatch(x));
+  if (h < 0) return '';
+  final items = <String>[], plain = <String>[];
+  var lastIsItem = false;
+  bool ok(String x) =>
+      x.isNotEmpty &&
+      descOk(x) &&
+      !(supplier.isNotEmpty && x.toLowerCase().contains(jsSlice(supplier.toLowerCase(), 0, 16)));
+  void add(List<String> to, String x) {
+    if (!to.any((y) => y.toLowerCase() == x.toLowerCase())) to.add(x);
+  }
+
+  // testo sulla stessa riga dell'intestazione, dopo «Descrizione»
+  final m = _tabDesc.firstMatch(e[h])!;
+  final inline = _tidyItem(e[h].substring(m.end).replaceAll(_tabColWords, ' '));
+  if (ok(inline)) {
+    add(items, inline);
+    lastIsItem = true;
+  }
+  for (var a = h + 1; a < e.length && a <= h + 10; a++) {
+    final l = e[a];
+    if (SUM_END.hasMatch(l) || _tabStop.hasMatch(l)) break;
+    final hasAmt = _lineAmounts(l).isNotEmpty;
+    final c = _tidyItem(l);
+    if (hasAmt) {
+      lastIsItem = ok(c);
+      if (lastIsItem) add(items, c);
+    } else if (lastIsItem && !_tabPerson.hasMatch(l) && _tabCont.hasMatch(c) && items.last.length + c.length < 90) {
+      // la descrizione continua sulla riga sotto («… per la riabilitazione / del pavimento pelvico»)
+      items[items.length - 1] = '${items.last} ${c.toLowerCase()}';
+    } else {
+      lastIsItem = false;
+      if (!_tabPerson.hasMatch(l) && SUM_KEY.hasMatch(c) && ok(c)) add(plain, c);
+    }
+  }
+  final r = items.isNotEmpty ? items : plain;
+  // al massimo tre voci, senza tagliarne una a metà
+  var out = '';
+  for (final x in r.take(3)) {
+    final next = out.isEmpty ? x : '$out; $x';
+    if (out.isNotEmpty && next.length > 110) break;
+    out = next;
+  }
+  return jsSlice(out, 0, 110);
+}
 
 String makeSummary(
   List<String> e,
@@ -1030,9 +1203,11 @@ String makeSummary(
   if (cat == 'E21' && RegExp('casalinghe|casalinga|domestic').hasMatch(low)) {
     return 'Premio assicurazione contro gli infortuni domestici (casalinghe)';
   }
+  final tab = tableSummary(e, supplier);
+  if (tab.isNotEmpty) return tab;
   final n = <String>[];
   void push(String x) {
-    if (x.isEmpty || !_descOk(x)) return;
+    if (x.isEmpty || !descOk(x)) return;
     if (n.any((y) => y.toLowerCase() == x.toLowerCase())) return;
     if (supplier.isNotEmpty && x.toLowerCase().contains(jsSlice(supplier.toLowerCase(), 0, 16))) {
       return;
@@ -1041,7 +1216,7 @@ String makeSummary(
   }
 
   for (var t = 0; t < e.length && n.isEmpty; t++) {
-    if (SUM_START.hasMatch(e[t]) || _descHead.hasMatch(e[t])) {
+    if ((SUM_START.hasMatch(e[t]) || _descHead.hasMatch(e[t])) && !_tabNotItems.hasMatch(e[t])) {
       for (var a = t; a < e.length && a < t + 6 && n.isEmpty && !(a > t && SUM_END.hasMatch(e[a])); a++) {
         push(_cleanDesc(e[a]));
       }
