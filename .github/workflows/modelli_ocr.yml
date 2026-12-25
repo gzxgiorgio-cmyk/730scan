@@ -1,0 +1,53 @@
+# Converte in ONNX i modelli di riconoscimento PaddleOCR v5 (anche per la scrittura a mano)
+# e li mette nella release «modelli-ocr», per provarli prima di adottarli nelle app.
+name: Modelli OCR da provare
+
+on:
+  push:
+    branches: [flutter]
+    paths: ['.github/workflows/modelli_ocr.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  converti:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Strumenti
+        run: pip install -q paddlepaddle==3.0.0 paddle2onnx==2.0.1 onnx pyyaml
+      - name: Scarica e converti
+        run: |
+          set -e
+          mkdir out
+          base=https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0
+          for m in PP-OCRv5_mobile_rec latin_PP-OCRv5_mobile_rec PP-OCRv5_server_rec; do
+            curl -fsSL "$base/${m}_infer.tar" -o m.tar
+            rm -rf "${m}_infer" && tar xf m.tar
+            d="${m}_infer"
+            ls -la "$d"
+            paddle2onnx --model_dir "$d" --model_filename inference.json --params_filename inference.pdiparams \
+              --save_file "out/$m.onnx" --opset_version 14
+            # dizionario dei caratteri, nell'ordine del modello (la classe 0 è il «vuoto» della CTC)
+            python - "$d/inference.yml" "out/$m.dict.txt" <<'PY'
+          import sys, yaml
+          y = yaml.safe_load(open(sys.argv[1], encoding='utf-8'))
+          ch = y['PostProcess']['character_dict']
+          open(sys.argv[2], 'w', encoding='utf-8').write('\n'.join(ch))
+          print(sys.argv[1], len(ch), 'caratteri')
+          PY
+          done
+          ls -la out
+      - name: Pubblica nella release modelli-ocr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view modelli-ocr >/dev/null 2>&1 || \
+            gh release create modelli-ocr --prerelease --target flutter --title "Modelli OCR da provare" \
+              --notes "PaddleOCR v5 convertiti in ONNX, solo per le prove: le app usano ancora i loro modelli."
+          gh release upload modelli-ocr out/* --clobber
