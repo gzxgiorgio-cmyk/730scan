@@ -1,7 +1,7 @@
 /* Lettura OCR locale con PaddleOCR (modelli PP-OCR in formato ONNX) eseguita nel browser con onnxruntime-web.
    Pipeline: rilevamento delle righe di testo -> riconoscimento di ogni riga -> testo con righe ricomposte. */
 const PaddleOCR = (function () {
-  let ort = null, det = null, rec = null, dict = null, loading = null;
+  let ort = null, det = null, rec = null, dict = null, loading = null, recHand = null, dictHand = null, loadingHand = null;
   const DET_MAX = (typeof window !== 'undefined' && window.PADDLE_DET) || 1600, DET_THRESH = 0.3, BOX_SCORE = 0.5, UNCLIP = 1.6;
   function base() { return (window.PADDLE_BASE || './'); }
   function load(onStatus) {
@@ -9,14 +9,15 @@ const PaddleOCR = (function () {
     loading = (async () => {
       ort = window.ort;
       if (!ort) throw new Error('onnxruntime non caricato');
-      ort.env.wasm.wasmPaths = new URL(base() + 'ort/', document.baseURI).href;
+      /* i file del motore e i modelli stanno nella stessa cartella dell'app */
+      ort.env.wasm.wasmPaths = new URL(base(), document.baseURI).href;
       ort.env.wasm.numThreads = 1;
       const opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
       if (onStatus) onStatus('Carico il motore di lettura (solo la prima volta)…', 0.1);
       const [d, r, c] = await Promise.all([
-        fetch(base() + 'models/det.onnx').then(x => { if (!x.ok) throw new Error('modello det'); return x.arrayBuffer(); }),
-        fetch(base() + 'models/rec.onnx').then(x => { if (!x.ok) throw new Error('modello rec'); return x.arrayBuffer(); }),
-        fetch(base() + 'models/chars.json').then(x => x.json())
+        fetch(base() + 'det.onnx').then(x => { if (!x.ok) throw new Error('modello det'); return x.arrayBuffer(); }),
+        fetch(base() + 'rec.onnx').then(x => { if (!x.ok) throw new Error('modello rec'); return x.arrayBuffer(); }),
+        fetch(base() + 'chars.json').then(x => x.json())
       ]);
       dict = c;
       det = await ort.InferenceSession.create(new Uint8Array(d), opt);
@@ -24,6 +25,22 @@ const PaddleOCR = (function () {
       return true;
     })().catch(e => { loading = null; throw e; });
     return loading;
+  }
+  /* modello per la scrittura a mano (PaddleOCR v5 per le lingue latine): si scarica solo quando serve */
+  function loadHand(onStatus) {
+    if (loadingHand) return loadingHand;
+    loadingHand = (async () => {
+      await load(onStatus);
+      if (onStatus) onStatus('Carico la lettura della scrittura a mano (solo la prima volta)…', 0.15);
+      const [r, c] = await Promise.all([
+        fetch(base() + 'rec_hand.onnx').then(x => { if (!x.ok) throw new Error('modello scrittura a mano'); return x.arrayBuffer(); }),
+        fetch(base() + 'chars_hand.json').then(x => x.json())
+      ]);
+      dictHand = c;
+      recHand = await ort.InferenceSession.create(new Uint8Array(r), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+      return true;
+    })().catch(e => { loadingHand = null; throw e; });
+    return loadingHand;
   }
   const r32 = v => Math.max(32, Math.round(v / 32) * 32);
   function toCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -94,7 +111,8 @@ const PaddleOCR = (function () {
     out.forEach(r => r.items.sort((a, b) => a.cx - b.cx));
     return out;
   }
-  async function recognize(src, b) {
+  async function recognize(src, b, R, D) {
+    R = R || rec; D = D || dict;
     const bw = b.w + 0.6 * b.h, bh = b.h; /* margine laterale: l'OCR altrimenti perde il primo/ultimo carattere */
     if (bw < 4 || bh < 4) return { t: '', c: 0 };
     const tw = Math.max(16, Math.min(2400, Math.round(48 * bw / bh / 4) * 4 || 16));
@@ -103,8 +121,8 @@ const PaddleOCR = (function () {
     const px = x.getImageData(0, 0, tw, 48).data, n = tw * 48, f = new Float32Array(3 * n);
     for (let i = 0; i < n; i++) { f[i] = (px[i * 4 + 2] / 255 - 0.5) / 0.5; f[n + i] = (px[i * 4 + 1] / 255 - 0.5) / 0.5; f[2 * n + i] = (px[i * 4] / 255 - 0.5) / 0.5; }
     c.width = 0;
-    const out = await rec.run({ [rec.inputNames[0]]: new ort.Tensor('float32', f, [1, 3, 48, tw]) });
-    const o = out[rec.outputNames[0]], T = o.dims[1], K = o.dims[2], d = o.data, idx = dict.idx, ch = dict.ch;
+    const out = await R.run({ [R.inputNames[0]]: new ort.Tensor('float32', f, [1, 3, 48, tw]) });
+    const o = out[R.outputNames[0]], T = o.dims[1], K = o.dims[2], d = o.data, idx = D.idx, ch = D.ch;
     let txt = '', last = -1, conf = 0, nc = 0;
     for (let t = 0; t < T; t++) {
       let best = -1, bv = -1;
@@ -115,20 +133,23 @@ const PaddleOCR = (function () {
     return { t: txt, c: nc ? conf / nc : 0 };
   }
   /* legge un canvas e restituisce { text, lines:[{text,conf,y}] } */
-  async function read(canvas, onStatus) {
-    await load(onStatus);
+  /* opts.hand: documento scritto a mano */
+  async function read(canvas, onStatus, opts) {
+    const hand = !!(opts && opts.hand);
+    if (hand) await loadHand(onStatus); else await load(onStatus);
+    const R = hand ? recHand : rec, D = hand ? dictHand : dict;
     if (onStatus) onStatus('Cerco le righe di testo…', 0.3);
     const boxes = await detect(canvas), rs = rows(boxes), lines = [];
     let k = 0;
     for (const r of rs) {
       const parts = [];
-      for (const b of r.items) { const q = await recognize(canvas, b); if (q.t.trim() && q.c >= 0.35) parts.push(q); }
+      for (const b of r.items) { const q = await recognize(canvas, b, R, D); if (q.t.trim() && q.c >= 0.35) parts.push(q); }
       k++;
       if (onStatus && (k % 4 === 0)) onStatus('Lettura del testo…', 0.3 + 0.65 * k / rs.length);
       if (parts.length) lines.push({ text: parts.map(q => q.t).join('  '), conf: parts.reduce((a, q) => a + q.c, 0) / parts.length, y: r.y0 });
     }
     return { text: lines.map(l => l.text).join('\n'), lines };
   }
-  return { load, read };
+  return { load, loadHand, read };
 })();
 if (typeof window !== 'undefined') window.PaddleOCR = PaddleOCR;
