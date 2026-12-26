@@ -541,7 +541,7 @@ class _CalcViewState extends State<CalcView> {
   }
 
   /// Casella numerica compatta, allineata a destra; bordo colorato se il dato riportato va controllato.
-  Widget _cell(String k, {String hint = '0', bool integer = false, String? prefix}) {
+  Widget _cell(String k, {String hint = '0', bool integer = false}) {
     final p = context.pal;
     final flagged = prof.pendingCarried.contains(k);
     final side = BorderSide(color: flagged ? p.accent : p.line, width: flagged ? 1.6 : 1);
@@ -553,19 +553,15 @@ class _CalcViewState extends State<CalcView> {
       decoration: InputDecoration(
         hintText: hint,
         contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-        // sul telefono il nome della colonna sta dentro la casella, sempre visibile
-        prefixIcon: prefix == null
-            ? null
-            : Padding(
-                padding: const EdgeInsets.only(left: 10, right: 4),
-                child: Text(prefix, style: TextStyle(fontSize: 12, color: p.muted)),
-              ),
-        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: side),
       ),
       onChanged: (v) => _setNum(k, v),
     );
   }
+
+  Widget _colHead(Palette p, String t) => Text(t.toUpperCase(),
+      textAlign: TextAlign.right,
+      style: TextStyle(fontSize: 10.5, letterSpacing: 0.6, color: p.muted, fontWeight: FontWeight.w700));
 
   Widget _badge(Palette p, String q) => Container(
         width: 24,
@@ -604,9 +600,9 @@ class _CalcViewState extends State<CalcView> {
           Padding(
             padding: const EdgeInsets.only(left: 32),
             child: Row(children: [
-              Expanded(child: _cell(income, prefix: 'Reddito')),
+              Expanded(child: _cell(income)),
               const SizedBox(width: 8),
-              Expanded(child: rit == null ? const SizedBox.shrink() : _cell(rit, prefix: 'Ritenute')),
+              Expanded(child: rit == null ? const SizedBox.shrink() : _cell(rit)),
             ]),
           ),
         ]),
@@ -723,23 +719,17 @@ class _CalcViewState extends State<CalcView> {
               ),
             ),
           if (cuMsg.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Notice(cuMsg)),
-          // intestazione delle colonne
-          if (col > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 2, bottom: 2),
-              child: Row(children: [
-                const Spacer(),
-                for (final t in ['Reddito', 'Ritenute']) ...[
-                  const SizedBox(width: 6),
-                  SizedBox(
-                      width: col,
-                      child: Text(t.toUpperCase(),
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                              fontSize: 10.5, letterSpacing: 0.6, color: p.muted, fontWeight: FontWeight.w700))),
-                ],
-              ]),
-            ),
+          // intestazione delle colonne: sul telefono sopra le due caselle, che così hanno tutta la larghezza per i numeri
+          Padding(
+            padding: EdgeInsets.only(top: 2, bottom: 2, left: col > 0 ? 0 : 32),
+            child: Row(children: [
+              if (col > 0) const Spacer(),
+              for (final (i, t) in const ['Reddito', 'Ritenute'].indexed) ...[
+                if (col > 0 || i > 0) SizedBox(width: col > 0 ? 6 : 8),
+                col > 0 ? SizedBox(width: col, child: _colHead(p, t)) : Expanded(child: _colHead(p, t)),
+              ],
+            ]),
+          ),
           if (_hasQ('A')) _qRow(p, col, q: 'A', title: 'Terreni', income: 's-terr', carried: true),
           if (_hasQ('B')) ...[
             _qRow(p, col, q: 'B', title: 'Fabbricati', sub: 'altri immobili', income: 's-faba', carried: true),
