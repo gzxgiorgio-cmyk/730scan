@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/parse/analyze.dart';
 import '../core/parse/receipt_parser.dart';
 import '../core/parse/rules.g.dart';
+import '../data/learn.dart';
 import '../data/models.dart';
 import '../data/report.dart';
 import '../data/store.dart';
@@ -517,6 +518,9 @@ class _VerifyPanelState extends State<VerifyPanel> {
           ),
         ]),
         if (message.isNotEmpty) Notice(message),
+        if (widget.isNew && e.learned.isNotEmpty)
+          Notice('Come le volte scorse per questo fornitore, ho già corretto: '
+              '${e.learned.keys.map((k) => readFieldLabels[k]!.toLowerCase()).join(', ')}. Controlla comunque.'),
       ]),
       _block('Chi e cosa', [
         _labeled(

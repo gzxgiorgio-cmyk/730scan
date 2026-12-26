@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../core/parse/analyze.dart';
+import '../data/learn.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../ocr/ocr_service.dart';
@@ -118,29 +119,28 @@ class _ScanPanelState extends State<ScanPanel> {
           suppliers: widget.store.suppliersByVat);
       final parsed = an.parsed;
       final now = DateTime.now();
-      widget.onRead(
-        Expense(
-          id: now.microsecondsSinceEpoch.toRadixString(36),
-          createdAt: now,
-          date: parsed.date ?? '',
-          fiscalYear: widget.fiscalYear,
-          type: parsed.type,
-          category: parsed.category,
-          amount: an.amount ?? 0,
-          deductible: an.deductible,
-          nonDeductible: parsed.nonDeductible,
-          cf: an.cf ?? '',
-          supplier: an.supplier,
-          supplierVat: an.vat,
-          summary: parsed.summary,
-          rawText: out.text,
-          imageFile: imagePath,
-          posText: an.posText,
-          posAmount: parsed.pos?.amount,
-          pay: guessPayment('${out.text}\n${an.posText ?? ''}', pos: parsed.pos != null),
-        ),
-        out.ms,
+      final draft = Expense(
+        id: now.microsecondsSinceEpoch.toRadixString(36),
+        createdAt: now,
+        date: parsed.date ?? '',
+        fiscalYear: widget.fiscalYear,
+        type: parsed.type,
+        category: parsed.category,
+        amount: an.amount ?? 0,
+        deductible: an.deductible,
+        nonDeductible: parsed.nonDeductible,
+        cf: an.cf ?? '',
+        supplier: an.supplier,
+        supplierVat: an.vat,
+        summary: parsed.summary,
+        rawText: out.text,
+        imageFile: imagePath,
+        posText: an.posText,
+        posAmount: parsed.pos?.amount,
+        pay: guessPayment('${out.text}\n${an.posText ?? ''}', pos: parsed.pos != null),
       );
+      applyLearning(draft, widget.store.expenses);
+      widget.onRead(draft, out.ms);
     } catch (e) {
       if (mounted) setState(() => error = '$e');
     }

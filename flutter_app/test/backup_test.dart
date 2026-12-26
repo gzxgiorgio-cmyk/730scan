@@ -62,7 +62,8 @@ void main() {
       List<int> data(int n) => List.generate(n, (i) => (i * 7) % 256);
       expect(_hex(aesGcmEncrypt(key, iv, data(1))), '4871ab1d53dc3e4e439ac73c2135067109');
       expect(_hex(aesGcmEncrypt(key, iv, data(15))), '481cd07365ca7caf065d19a58e3e08ce31abdd01714fb5defb09562b89b40e');
-      expect(_hex(aesGcmEncrypt(key, iv, data(17))), '481cd07365ca7caf065d19a58e3e089432e68b2489d6bd7f5d99cfc394f0528dd4');
+      expect(
+          _hex(aesGcmEncrypt(key, iv, data(17))), '481cd07365ca7caf065d19a58e3e089432e68b2489d6bd7f5d99cfc394f0528dd4');
       expect(_hex(sha256(aesGcmEncrypt(key, iv, data(1000)))),
           'aaa80275d775c897d0e0513bc436858e4cc6076b4cfc22e1cd16da6ebb69aa69');
       final big = aesGcmEncrypt(key, iv, data(70000));

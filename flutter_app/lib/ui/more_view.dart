@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../data/backup.dart';
 import '../data/calc.dart';
+import '../data/learn.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'pick.dart';
@@ -184,6 +185,58 @@ class _MoreViewState extends State<MoreView> {
     }
   }
 
+  /// Quanto la lettura ci azzecca: proposta della lettura confrontata con quello che hai salvato.
+  Widget _readCard(BuildContext context, Widget Function(String) title) {
+    final p = context.pal;
+    final st = readStats(store.expenses);
+    String pc(int a, int b) => b == 0 ? '—' : '${(a * 100 / b).round()}%';
+    return CardBox(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        title('Precisione della lettura'),
+        const SizedBox(height: 6),
+        if (st.docs == 0)
+          Text(
+              'Qui vedrai quanto la lettura automatica ci azzecca, campo per campo, confrontando quello che propone '
+              'con quello che salvi. Si conta dai prossimi documenti fotografati o caricati.',
+              style: TextStyle(color: p.muted))
+        else ...[
+          Text(
+              'Su ${st.docs} ${st.docs == 1 ? 'documento letto' : 'documenti letti'}, '
+              '${st.perfect} ${st.perfect == 1 ? 'è stato salvato' : 'sono stati salvati'} senza correzioni '
+              '(${pc(st.perfect, st.docs)}). Percentuale di campi giusti:',
+              style: TextStyle(color: p.muted)),
+          const SizedBox(height: 6),
+          for (final f in readFields)
+            if (st.fields[f] case (final ok, final tot) when tot > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(children: [
+                  Expanded(child: Text(readFieldLabels[f]!)),
+                  Text('$ok su $tot  ', style: TextStyle(fontSize: 12.5, color: p.muted)),
+                  SizedBox(
+                    width: 48,
+                    child: Text(pc(ok, tot),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                            fontFamily: fontMono, fontWeight: FontWeight.w600, color: ok == tot ? p.primary : p.ink)),
+                  ),
+                ]),
+              ),
+          if (st.learnedTot > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+                'Memoria dei fornitori: ${st.learnedTot} ${st.learnedTot == 1 ? 'campo corretto' : 'campi corretti'} '
+                'in automatico come le volte precedenti, ${st.learnedOk} ${st.learnedOk == 1 ? 'confermato' : 'confermati'} da te.',
+                style: TextStyle(fontSize: 12.5, color: p.muted)),
+          ],
+        ],
+        const SizedBox(height: 6),
+        Text('I conti si fanno solo su questo dispositivo e non escono da qui.',
+            style: TextStyle(fontSize: 12, color: p.muted)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -261,6 +314,8 @@ class _MoreViewState extends State<MoreView> {
             ),
         ]),
       ),
+      const SizedBox(height: 12),
+      _readCard(context, title),
       const SizedBox(height: 12),
       CardBox(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

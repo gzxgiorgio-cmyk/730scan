@@ -13,8 +13,7 @@ ROSSI MARIO
 Codice fiscale RSSMRA80A01H501U
 ''';
 
-const _tail =
-    '''Operazione esente Iva art.10 comma 1, n.18, del D.P.R. n.633/1972
+const _tail = '''Operazione esente Iva art.10 comma 1, n.18, del D.P.R. n.633/1972
 Codice IVA  Descrizione  Imponibile  Aliquota  Imposta
 E10  Esente art.10 DPR633/72  e75,00  %000  0,00
 Dettaglio Importi
@@ -23,8 +22,7 @@ Spese di trasporto  Spese di incasso  Merci e servizi  Sconti  Bolli
 Totale documento  e75.00
 ''';
 
-String _sum(String body) =>
-    parseDocument('$_head$body\n$_tail', known: const [], year: 2026).summary;
+String _sum(String body) => parseDocument('$_head$body\n$_tail', known: const [], year: 2026).summary;
 
 void main() {
   test('la voce della tabella, non i pagamenti in fondo', () {

@@ -82,6 +82,8 @@ String buildBackupJson(List<Expense> expenses, List<Person> people, Uint8List? F
       'posText': e.posText ?? '',
       'posAmount': e.posAmount,
       'pay': e.pay,
+      if (e.proposed.isNotEmpty) 'proposed': e.proposed,
+      if (e.learned.isNotEmpty) 'learned': e.learned,
       'fiscalYear': '${e.fiscalYear}',
       'created': e.createdAt.toUtc().toIso8601String(),
       'image': img == null ? '' : _dataUrl(img),
@@ -186,6 +188,8 @@ BackupContent readBackup(String text, {String? password, int? fallbackYear}) {
       posText: _str(d['posText'], 2000).isEmpty ? null : _str(d['posText'], 2000),
       posAmount: pa == null || pa == '' || _num(pa) <= 0 ? null : _num(pa),
       pay: payValue(d['pay']),
+      proposed: Expense.fieldsFromJson(d['proposed']),
+      learned: Expense.fieldsFromJson(d['learned']),
     ));
     final m = d['image'] is String ? imgRe.firstMatch(d['image'] as String) : null;
     if (m != null) {

@@ -120,6 +120,12 @@ class Expense {
   /// Come è stata pagata: '' non indicato, 'tracc' carta, bancomat o bonifico, 'cont' contanti.
   String pay;
 
+  /// Proposta della lettura al momento della scansione (vuota per i documenti scritti a mano o vecchi).
+  Map<String, String> proposed;
+
+  /// Campi riproposti dalla memoria dei fornitori, con il valore proposto.
+  Map<String, String> learned;
+
   Expense({
     required this.id,
     required this.createdAt,
@@ -142,7 +148,10 @@ class Expense {
     this.posText,
     this.posAmount,
     this.pay = '',
-  });
+    Map<String, String>? proposed,
+    Map<String, String>? learned,
+  })  : proposed = proposed ?? {},
+        learned = learned ?? {};
 
   /// Importo ammesso alla detrazione/deduzione, prima dei rimborsi.
   double get admitted => deductible ?? amount;
@@ -178,7 +187,21 @@ class Expense {
         'posText': posText,
         'posAmount': posAmount,
         if (pay.isNotEmpty) 'pay': pay,
+        if (proposed.isNotEmpty) 'proposed': proposed,
+        if (learned.isNotEmpty) 'learned': learned,
       };
+
+  /// Mappa di testi da JSON (proposta della lettura, memoria): solo chiavi note, testi corti.
+  static Map<String, String> fieldsFromJson(Object? v) {
+    if (v is! Map) return {};
+    const keys = ['date', 'amount', 'cf', 'supplier', 'supplierVat', 'category', 'type', 'summary', 'pay'];
+    return {
+      for (final en in v.entries)
+        if (keys.contains(en.key) && en.value is String)
+          en.key as String:
+              (en.value as String).length > 300 ? (en.value as String).substring(0, 300) : en.value as String
+    };
+  }
 
   factory Expense.fromJson(Map<String, Object?> j) {
     double? d(Object? v) => v == null ? null : (v as num).toDouble();
@@ -204,6 +227,8 @@ class Expense {
       posText: j['posText'] as String?,
       posAmount: d(j['posAmount']),
       pay: payValue(j['pay']),
+      proposed: fieldsFromJson(j['proposed']),
+      learned: fieldsFromJson(j['learned']),
     );
   }
 }
