@@ -156,6 +156,10 @@ void main() {
       ...calcDefaults,
       's-income': '32000',
       's-rit': '5400',
+      's-altri': '2500',
+      's-rit-d': '500',
+      's-faba': '850',
+      's-acc': '320',
       's-areg': '1.73',
       's-acom': '0.8',
       's-rate': '2022 20000 50',
@@ -250,6 +254,14 @@ void main() {
             await t.tap(find.text('Calcolo'));
             await t.pumpAndSettle();
             await t.drag(find.byType(ListView).first, const Offset(0, -1500));
+          }));
+  testWidgets(
+      'telefono: calcolo 730, redditi per quadro',
+      (t) => _shot(t, 'telefono_9e_calcolo_redditi', _app(AppShell(store: store)), phone, 2, act: () async {
+            await t.tap(find.text('Calcolo'));
+            await t.pumpAndSettle();
+            await t.scrollUntilVisible(find.text('Lavoro o pensione'), 200);
+            await t.drag(find.byType(ListView).first, const Offset(0, 160));
           }));
   testWidgets('PC: calcolo 730',
       (t) => _shot(t, 'pc_4_calcolo', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Calcolo 730'))));

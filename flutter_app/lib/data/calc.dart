@@ -8,7 +8,7 @@ import 'models.dart';
 /// Campi del calcolo, con gli stessi nomi della web app (così i backup sono scambiabili).
 const calcFields = [
   's-rate', 's-reg', 's-round', 's-terr', 's-altri', 's-fabm', 's-faba',
-  's-areg', 's-acom', 's-rit', 's-acc', //
+  's-areg', 's-acom', 's-rit', 's-rit-d', 's-acc', //
   's-atr', 's-atr-r', 's-atr-c', 's-income', 's-kind', 's-days', 's-det',
   's-main',
 ];
@@ -31,7 +31,7 @@ const carriedFields = [
 const calcDefaults = <String, Object?>{
   's-rate': '', 's-reg': '', 's-round': true, 's-terr': '', 's-altri': '',
   's-fabm': '', 's-faba': '', //
-  's-areg': '', 's-acom': '', 's-rit': '', 's-acc': '', 's-atr': '',
+  's-areg': '', 's-acom': '', 's-rit': '', 's-rit-d': '', 's-acc': '', 's-atr': '',
   's-atr-r': '', 's-atr-c': '', 's-income': '',
   's-kind': 'dipendente', 's-days': '365', 's-det': false, 's-main': true,
 };
@@ -253,7 +253,8 @@ CalcRun? runCalc(List<Expense> expenses, List<Person> people, CalcProfile prof, 
       figlioDisabile: fam?.figlioDis ?? false,
       addReg: prof.number('s-areg'),
       addCom: prof.number('s-acom'),
-      ritenute: prof.number('s-rit'),
+      // ritenute del quadro C (lavoro e pensione) e del quadro D (altri redditi)
+      ritenute: round2(prof.number('s-rit') + prof.number('s-rit-d')),
       acconti: prof.number('s-acc'),
       addTrattenute: prof.number('s-atr'),
       addTrattReg: prof.number('s-atr-r'),

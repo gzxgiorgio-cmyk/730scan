@@ -30,7 +30,7 @@ class CalcView extends StatefulWidget {
 }
 
 const _numFields = [
-  's-income', 's-days', 's-altri', 's-rit', 's-acc', 's-atr-r', 's-atr-c',
+  's-income', 's-days', 's-altri', 's-rit', 's-rit-d', 's-acc', 's-atr-r', 's-atr-c',
   's-terr', 's-faba', 's-fabm', 's-areg', //
   's-acom',
 ];
@@ -194,7 +194,7 @@ class _CalcViewState extends State<CalcView> {
     final hasIncome =
         prof.number('s-income') + prof.number('s-altri') + prof.number('s-terr') + prof.number('s-faba') > 0;
     final step1 = <Widget>[
-      _stepHead(p, 1, 'Dati che si ripetono', 'Famiglia, immobili, rate, addizionali: passano all’anno dopo',
+      _stepHead(p, 1, 'Dati che si ripetono', 'Famiglia, rate di lavori, addizionali: passano all’anno dopo',
           done: !pending, key: _k1),
       _recurringSection(p, run),
     ];
@@ -332,60 +332,6 @@ class _CalcViewState extends State<CalcView> {
     );
   }
 
-  Widget _cuCard(Palette p) {
-    final cu = prof.cu;
-    double n(String k) => (cu?[k] as num?)?.toDouble() ?? 0;
-    const kinds = {
-      'dipendente': 'lavoro dipendente',
-      'pensione': 'pensione',
-      'assimilato': 'redditi assimilati',
-      'nessuno': 'altro'
-    };
-    return CardBox(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Kicker('Certificazione Unica', color: p.primary),
-        const SizedBox(height: 6),
-        Text('Carica il PDF della CU: reddito, giorni, ritenute e addizionali si compilano da soli.',
-            style: TextStyle(color: p.muted, fontSize: 13.5)),
-        const SizedBox(height: 8),
-        if (readingCu)
-          const LinearProgressIndicator()
-        else
-          OutlinedButton.icon(
-            onPressed: _loadCu,
-            icon: const Icon(Icons.upload_file, size: 18),
-            label: Text(cu == null ? 'Carica la CU (PDF)' : 'Carica un’altra CU'),
-          ),
-        if (cu != null) ...[
-          const SizedBox(height: 10),
-          Text('CU ${cu['anno'] ?? ''} letta (${kinds[cu['kind']] ?? cu['kind']}, ${_plain(n('giorni'))} giorni)',
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          for (final (l, v) in [
-            ('Reddito', n('reddito')),
-            ('Ritenute IRPEF', n('ritenute')),
-            ('Addizionale regionale', n('addReg')),
-            ('Addizionale comunale (acconto + saldo)', round2(n('addComAcc') + n('addComSaldo'))),
-            ('Imposta lorda', n('impostaLorda')),
-            ('Detrazioni totali', n('totDetrazioni')),
-            ('Imposta netta', n('impostaNetta')),
-          ])
-            if (v != 0) SumLine(l, v),
-          if (n('assistenziali') != 0)
-            Text(
-                'Contributi assistenziali ${euro(n('assistenziali'))} (punto 441): già esclusi dal reddito, non vanno '
-                'dedotti di nuovo.',
-                style: TextStyle(color: p.muted, fontSize: 12.5)),
-          if (n('prevCompl') != 0)
-            Text(
-                'Previdenza complementare già dedotta in busta paga: ${euro(n('prevCompl'))} (punto 412). Non '
-                'aggiungere gli stessi versamenti come documento.',
-                style: TextStyle(color: p.muted, fontSize: 12.5)),
-        ],
-        if (cuMsg.isNotEmpty) ...[const SizedBox(height: 8), Notice(cuMsg)],
-      ]),
-    );
-  }
-
   Widget _numField(String k, String label, {String hint = '0,00', bool carried = false, bool integer = false}) {
     final p = context.pal;
     final flagged = carried && prof.pendingCarried.contains(k);
@@ -418,20 +364,6 @@ class _CalcViewState extends State<CalcView> {
               ]),
       );
 
-  Widget _yearCard(Palette p) => CardBox(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Kicker('Redditi e trattenute', color: p.primary),
-          Text('Si compilano dalla CU, o scrivili a mano.', style: TextStyle(color: p.muted, fontSize: 13)),
-          const SizedBox(height: 10),
-          _two(_numField('s-income', 'Reddito da lavoro o pensione (EUR)', hint: 'Es. 32000'),
-              _numField('s-days', 'Giorni di lavoro o pensione', hint: '365', integer: true)),
-          _numField('s-altri', 'Altri redditi dell’anno (EUR) · rigo 5 del 730-3, quadro D'),
-          _two(_numField('s-rit', 'Ritenute IRPEF subite (CU)'), _numField('s-acc', 'Acconti IRPEF versati')),
-          _two(_numField('s-atr-r', 'Addizionale regionale trattenuta (rigo 73)'),
-              _numField('s-atr-c', 'Addizionale comunale trattenuta (rigo 76)')),
-        ]),
-      );
-
   Widget _switch(String k, String label, {bool carried = true}) => SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: prof.flag(k),
@@ -443,25 +375,9 @@ class _CalcViewState extends State<CalcView> {
     final info = rateInfo(rate.text, widget.year);
     return CardBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Kicker('Reddito, immobili, rate e addizionali', color: p.primary),
+        Kicker('Rate di lavori e addizionali', color: p.primary),
         Text('I campi con ↻ passano in automatico all’anno dopo.', style: TextStyle(color: p.muted, fontSize: 13)),
         const SizedBox(height: 10),
-        const FieldLabel('↻ Tipo di reddito principale'),
-        PickChips<String>(
-          items: const [
-            ('dipendente', 'Lavoro dipendente'),
-            ('pensione', 'Pensione'),
-            ('assimilato', 'Assimilati'),
-            ('nessuno', 'Altro'),
-          ],
-          selected: prof.text('s-kind'),
-          onPick: (v) => _set('s-kind', v),
-        ),
-        _switch('s-det', 'Contratto a tempo determinato (minimo di detrazione 1.380 invece di 690)'),
-        const SizedBox(height: 4),
-        _two(_numField('s-terr', 'Redditi dei terreni (EUR)', carried: true),
-            _numField('s-faba', 'Fabbricati: altri immobili (EUR)', carried: true)),
-        _numField('s-fabm', 'Fabbricati: prima casa e pertinenze (EUR)', carried: true),
         _switch('s-main', 'Lavori edilizi dell’anno sull’abitazione principale (aliquota maggiore)'),
         const FieldLabel('↻ Rate in corso: ristrutturazioni e mobili di anni precedenti'),
         TextField(
@@ -526,9 +442,6 @@ class _CalcViewState extends State<CalcView> {
 
   bool get _recurEmpty =>
       prof.text('s-rate').trim().isEmpty &&
-      prof.number('s-terr') == 0 &&
-      prof.number('s-faba') == 0 &&
-      prof.number('s-fabm') == 0 &&
       prof.number('s-areg') == 0 &&
       prof.number('s-acom') == 0 &&
       prof.text('s-reg').isEmpty;
@@ -552,22 +465,9 @@ class _CalcViewState extends State<CalcView> {
         _recurringCard(p),
       ]);
     }
-    const kinds = {
-      'dipendente': 'Lavoro dipendente',
-      'pensione': 'Pensione',
-      'assimilato': 'Assimilati',
-      'nessuno': 'Altro'
-    };
     final fam = familyFromPeople(store.people.map(famPerson).toList(), widget.year);
     final rate = parseRate(prof.text('s-rate'), widget.year);
     final items = <(IconData, String)>[
-      (
-        Icons.work_outline,
-        '${kinds[prof.text('s-kind')] ?? 'Reddito'}${prof.flag('s-det') ? ' · tempo determinato' : ''}'
-      ),
-      if (prof.number('s-terr') > 0) (Icons.grass, 'Terreni ${euro(prof.number('s-terr'))}'),
-      if (prof.number('s-fabm') > 0) (Icons.home_outlined, 'Prima casa ${euro(prof.number('s-fabm'))}'),
-      if (prof.number('s-faba') > 0) (Icons.apartment, 'Altri immobili ${euro(prof.number('s-faba'))}'),
       if (rate.isNotEmpty) (Icons.construction, '${rate.length} ${rate.length == 1 ? 'rata' : 'rate'} di lavori'),
       (
         Icons.account_balance_outlined,
@@ -623,12 +523,257 @@ class _CalcViewState extends State<CalcView> {
     );
   }
 
-  /// Passo 2: CU e redditi dell'anno.
-  Widget _thisYearSection(Palette p) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _cuCard(p),
-        const SizedBox(height: 10),
-        _yearCard(p),
+  /// Passo 2: redditi e ritenute dell'anno, quadro per quadro, con la CU nello stesso riquadro.
+  Widget _thisYearSection(Palette p) => _incomeCard(p);
+
+  final _shownQ = <String>{}; // quadri aggiunti a mano, ancora vuoti
+
+  bool _hasQ(String q) {
+    final pend = prof.pendingCarried;
+    return switch (q) {
+          'D' => prof.number('s-altri') + prof.number('s-rit-d') > 0,
+          'A' => prof.number('s-terr') > 0 || pend.contains('s-terr'),
+          'B' =>
+            prof.number('s-faba') + prof.number('s-fabm') > 0 || pend.contains('s-faba') || pend.contains('s-fabm'),
+          _ => true,
+        } ||
+        _shownQ.contains(q);
+  }
+
+  /// Casella numerica compatta, allineata a destra; bordo colorato se il dato riportato va controllato.
+  Widget _cell(String k, {String hint = '0', bool integer = false}) {
+    final p = context.pal;
+    final flagged = prof.pendingCarried.contains(k);
+    final side = BorderSide(color: flagged ? p.accent : p.line, width: flagged ? 1.6 : 1);
+    return TextField(
+      controller: ctl[k],
+      textAlign: TextAlign.right,
+      keyboardType: TextInputType.numberWithOptions(decimal: !integer),
+      style: TextStyle(fontFamily: fontMono, fontSize: 14),
+      decoration: InputDecoration(
+        hintText: hint,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: side),
+      ),
+      onChanged: (v) => _setNum(k, v),
+    );
+  }
+
+  Widget _badge(Palette p, String q) => Container(
+        width: 24,
+        height: 24,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(7)),
+        child: Text(q, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: p.primary)),
+      );
+
+  /// Riga di un quadro: lettera, nome, reddito e (se c'è) ritenute.
+  Widget _qRow(Palette p, double col,
+      {String? q, required String title, String? sub, required String income, String? rit, bool carried = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        q == null ? const SizedBox(width: 24) : _badge(p, q),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(
+                  child: Text(title,
+                      style: TextStyle(fontSize: 13.5, fontWeight: q == null ? FontWeight.w500 : FontWeight.w600))),
+              if (carried) ...[const SizedBox(width: 4), Icon(Icons.autorenew, size: 13, color: p.muted)],
+            ]),
+            if (sub != null) Text(sub, style: TextStyle(fontSize: 11.5, color: p.muted)),
+          ]),
+        ),
+        const SizedBox(width: 6),
+        SizedBox(width: col, child: _cell(income)),
+        const SizedBox(width: 6),
+        SizedBox(
+          width: col,
+          child: rit == null ? Center(child: Text('–', style: TextStyle(color: p.muted))) : _cell(rit),
+        ),
+      ]),
+    );
+  }
+
+  Widget _mini(Palette p, String label, Widget field) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 3),
+        field,
       ]);
+
+  Widget _incomeCard(Palette p) {
+    final cu = prof.cu;
+    double n(String k) => (cu?[k] as num?)?.toDouble() ?? 0;
+    const kinds = {
+      'dipendente': 'Dipendente',
+      'pensione': 'Pensione',
+      'assimilato': 'Assimilati',
+      'nessuno': 'Altro',
+    };
+    final totInc = prof.number('s-income') +
+        prof.number('s-altri') +
+        prof.number('s-terr') +
+        prof.number('s-faba') +
+        prof.number('s-fabm');
+    final totRit = prof.number('s-rit') + prof.number('s-rit-d');
+    final missing = [
+      for (final (q, t) in const [('D', 'Altri redditi'), ('A', 'Terreni'), ('B', 'Fabbricati')])
+        if (!_hasQ(q)) (q, t),
+    ];
+    return CardBox(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      child: LayoutBuilder(builder: (context, box) {
+        final col = box.maxWidth < 420 ? 92.0 : 120.0;
+        final kindLabel = kinds[prof.text('s-kind')] ?? 'Dipendente';
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Kicker('Redditi e ritenute ${widget.year}', color: p.primary)),
+            if (readingCu)
+              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            else
+              TextButton.icon(
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: _loadCu,
+                icon: const Icon(Icons.upload_file, size: 17),
+                label: Text(cu == null ? 'Leggi la CU' : 'Altra CU'),
+              ),
+          ]),
+          if (cu != null)
+            Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 6),
+                title: Text(
+                    'CU ${cu['anno'] ?? ''} letta · ${(kinds[cu['kind']] ?? '${cu['kind']}').toLowerCase()} · '
+                    '${_plain(n('giorni'))} giorni',
+                    style: TextStyle(fontSize: 12.5, color: p.muted)),
+                children: [
+                  for (final (l, v) in [
+                    ('Addizionale regionale', n('addReg')),
+                    ('Addizionale comunale (acconto + saldo)', round2(n('addComAcc') + n('addComSaldo'))),
+                    ('Imposta lorda', n('impostaLorda')),
+                    ('Detrazioni totali', n('totDetrazioni')),
+                    ('Imposta netta', n('impostaNetta')),
+                  ])
+                    if (v != 0) SumLine(l, v),
+                  if (n('assistenziali') != 0)
+                    Text(
+                        'Contributi assistenziali ${euro(n('assistenziali'))} (punto 441): già esclusi dal reddito, '
+                        'non vanno dedotti di nuovo.',
+                        style: TextStyle(color: p.muted, fontSize: 12)),
+                  if (n('prevCompl') != 0)
+                    Text(
+                        'Previdenza complementare già dedotta in busta paga: ${euro(n('prevCompl'))} (punto 412). '
+                        'Non aggiungere gli stessi versamenti come documento.',
+                        style: TextStyle(color: p.muted, fontSize: 12)),
+                ],
+              ),
+            ),
+          if (cuMsg.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Notice(cuMsg)),
+          // intestazione delle colonne
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 2),
+            child: Row(children: [
+              const Spacer(),
+              for (final t in ['Reddito', 'Ritenute']) ...[
+                const SizedBox(width: 6),
+                SizedBox(
+                    width: col,
+                    child: Text(t.toUpperCase(),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                            fontSize: 10.5, letterSpacing: 0.6, color: p.muted, fontWeight: FontWeight.w700))),
+              ],
+            ]),
+          ),
+          _qRow(p, col, q: 'C', title: 'Lavoro o pensione', income: 's-income', rit: 's-rit'),
+          Padding(
+            padding: const EdgeInsets.only(left: 32, bottom: 4),
+            child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              SizedBox(
+                width: 112,
+                child: Row(children: [
+                  Text('giorni', style: TextStyle(fontSize: 12, color: p.muted)),
+                  const SizedBox(width: 6),
+                  Expanded(child: _cell('s-days', hint: '365', integer: true)),
+                ]),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Tipo di reddito',
+                initialValue: prof.text('s-kind'),
+                onSelected: (v) => _set('s-kind', v),
+                itemBuilder: (_) => [
+                  for (final e in const {
+                    'dipendente': 'Lavoro dipendente',
+                    'pensione': 'Pensione',
+                    'assimilato': 'Redditi assimilati',
+                    'nessuno': 'Altro',
+                  }.entries)
+                    PopupMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(18)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(kindLabel, style: TextStyle(fontSize: 12.5, color: p.ink)),
+                    Icon(Icons.arrow_drop_down, size: 18, color: p.muted),
+                  ]),
+                ),
+              ),
+              FilterChip(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                label: const Text('Tempo determinato', style: TextStyle(fontSize: 12.5)),
+                selected: prof.flag('s-det'),
+                onSelected: (v) => _set('s-det', v),
+              ),
+            ]),
+          ),
+          if (_hasQ('D'))
+            _qRow(p, col,
+                q: 'D', title: 'Altri redditi', sub: 'es. lavoro occasionale', income: 's-altri', rit: 's-rit-d'),
+          if (_hasQ('A')) _qRow(p, col, q: 'A', title: 'Terreni', income: 's-terr', carried: true),
+          if (_hasQ('B')) ...[
+            _qRow(p, col, q: 'B', title: 'Fabbricati', sub: 'altri immobili', income: 's-faba', carried: true),
+            _qRow(p, col, title: 'Prima casa e pertinenze', income: 's-fabm', carried: true),
+          ],
+          if (missing.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 6, runSpacing: 4, children: [
+                for (final (q, t) in missing)
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    avatar: Icon(Icons.add, size: 16, color: p.primary),
+                    label: Text('$q · $t', style: const TextStyle(fontSize: 12.5)),
+                    onPressed: () => setState(() => _shownQ.add(q)),
+                  ),
+              ]),
+            ),
+          Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: p.line)),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _mini(p, 'Acconti IRPEF', _cell('s-acc'))),
+            const SizedBox(width: 8),
+            Expanded(child: _mini(p, 'Add. reg. trattenuta', _cell('s-atr-r'))),
+            const SizedBox(width: 8),
+            Expanded(child: _mini(p, 'Add. com. trattenuta', _cell('s-atr-c'))),
+          ]),
+          if (totInc > 0) ...[
+            const SizedBox(height: 8),
+            Text('Totale redditi ${euro(totInc)}${totRit > 0 ? ' · ritenute ${euro(totRit)}' : ''}',
+                style: TextStyle(fontSize: 12, color: p.muted)),
+          ],
+        ]);
+      }),
+    );
+  }
 
   /// Riquadro con un numero importante.
   Widget _tile(Palette p, String label, double v, {Color? color, Color? bg, String? sub}) => Container(
@@ -989,8 +1134,7 @@ class TaxChart extends StatelessWidget {
               CustomPaint(size: const Size(150, 150), painter: _Donut([for (final s in slices) (s.v, s.c)], p.surface)),
               Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('spese', style: TextStyle(color: p.muted, fontSize: 11)),
-                Text(euro(tsp),
-                    style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600, fontSize: 14)),
+                Text(euro(tsp), style: TextStyle(fontFamily: fontMono, fontWeight: FontWeight.w600, fontSize: 14)),
               ]),
             ]),
           ),
