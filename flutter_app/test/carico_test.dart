@@ -27,6 +27,8 @@ void main() {
     expect(needsTraceableFor('E1', 'farmacia', 'FARMACIA CENTRALE'), isFalse);
     expect(needsTraceableFor('E1', 'fattura', 'AZIENDA OSPEDALIERA'), isFalse);
     expect(needsTraceableFor('E1', 'fattura', 'Studio dentistico Bianchi'), isTrue);
+    expect(needsTraceableFor('E1', 'scontrino', 'FARMACIA CENTRALE'), isFalse);
+    expect(needsTraceableFor('E1', 'scontrino', 'Ottica Vista Chiara'), isFalse);
     expect(needsTraceableFor('E8-29', 'fattura', 'Clinica veterinaria'), isTrue);
     expect(needsTraceableFor('E21', 'altro', ''), isFalse);
     expect(payWarning('E1', 'fattura', 'Studio', 'cont'), contains('contanti'));

@@ -606,14 +606,16 @@ class _VerifyPanelState extends State<VerifyPanel> {
           _labeled('Sunto', TextField(controller: summary, decoration: const InputDecoration(hintText: 'Es. visita'))),
         ),
         _labeled('Note', TextField(controller: note, maxLines: 2, minLines: 1)),
-        _labeled(
-          'Pagato con',
-          PickChips<String>(
-            items: const [('tracc', 'Carta, bancomat o bonifico'), ('cont', 'Contanti'), ('', 'Non so')],
-            selected: pay,
-            onPick: (v) => setState(() => pay = v),
+        // farmaci, dispositivi medici e strutture pubbliche si possono pagare anche in contanti: lì non si chiede
+        if (needsTraceableFor(category, type, '${supplier.text} ${summary.text}') || pay.isNotEmpty)
+          _labeled(
+            'Pagato con',
+            PickChips<String>(
+              items: const [('tracc', 'Carta, bancomat o bonifico'), ('cont', 'Contanti'), ('', 'Non so')],
+              selected: pay,
+              onPick: (v) => setState(() => pay = v),
+            ),
           ),
-        ),
         if (payWarning(category, type, '${supplier.text} ${summary.text}', pay) case final w?)
           Notice(w, bad: pay == 'cont'),
         if (posAmount != null)

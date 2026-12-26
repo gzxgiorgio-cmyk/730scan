@@ -225,11 +225,23 @@ bool needsTraceableFor(String category, String type, String text) {
   if (regimeOf(category) != 'det') return false;
   if (const ['E41', 'E57'].contains(category)) return false; // bonus casa: bonifico parlante, regola a parte
   if (category == 'E1') {
+    // farmaci e dispositivi medici (farmacie, parafarmacie, ottici, articoli sanitari) e strutture pubbliche
     if (type == 'farmacia') return false;
-    if (_publicSsn.hasMatch(text)) return false;
+    if (_publicSsn.hasMatch(text) || _drugsDevices.hasMatch(text)) return false;
   }
   return true;
 }
+
+final _drugsDevices = RegExp(
+    r'\b(farmaci\w*|parafarmac\w*|ottic[aoi]\w*|articoli sanitari|dispositiv\w* medic\w*|ortopedia)\b',
+    caseSensitive: false);
+
+/// Problemi da controllare su un documento, in breve (per l'elenco, il report e il PDF).
+List<String> docIssues(Expense e) => [
+      if (needsTraceable(e) && e.pay == 'cont') 'Pagata in contanti',
+      if (needsTraceable(e) && e.pay.isEmpty) 'Pagamento da indicare',
+      if (cfWarning(e.category, e.cf) != null) 'Senza codice fiscale',
+    ];
 
 /// Avviso sul pagamento, o null se non serve.
 String? payWarning(String category, String type, String text, String pay) {

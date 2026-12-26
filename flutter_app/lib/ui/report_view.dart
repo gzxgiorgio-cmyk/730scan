@@ -239,10 +239,45 @@ class _ReportViewState extends State<ReportView> {
       const SizedBox(height: 12),
       TsCheckCard(store: store, year: widget.year),
     ];
+    // documenti con qualcosa da controllare (contanti dove serve la tracciabilità, senza codice fiscale)
+    final toCheck = [
+      for (final e in r.docs)
+        if (docIssues(e).isNotEmpty) e
+    ];
+    final check = toCheck.isEmpty
+        ? null
+        : CardBox(
+            child: Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                leading: Icon(Icons.warning_amber_rounded, color: p.bad),
+                title: Text('Da controllare: ${toCheck.length} ${toCheck.length == 1 ? 'documento' : 'documenti'}',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text('Pagamento in contanti o da indicare, codice fiscale mancante',
+                    style: TextStyle(fontSize: 12.5, color: p.muted)),
+                children: [
+                  for (final e in toCheck)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      onTap: widget.onOpen == null ? null : () => widget.onOpen!(e),
+                      title: Text(
+                          '${isoToIt(e.date)} · ${e.supplier.isEmpty ? (docTypes[e.type] ?? 'Documento') : e.supplier}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      subtitle: Text(docIssues(e).join(' · '), style: TextStyle(color: p.bad, fontSize: 12.5)),
+                      trailing: Money(e.amount, size: 14),
+                    ),
+                ],
+              ),
+            ),
+          );
     if (widget.wide) {
       return ListView(padding: const EdgeInsets.all(16), children: [
         filter,
         const SizedBox(height: 12),
+        if (check != null) ...[check, const SizedBox(height: 12)],
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: summary),
           const SizedBox(width: 16),
@@ -264,6 +299,7 @@ class _ReportViewState extends State<ReportView> {
     return ListView(padding: const EdgeInsets.all(12), children: [
       filter,
       const SizedBox(height: 12),
+      if (check != null) ...[check, const SizedBox(height: 12)],
       summary,
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),

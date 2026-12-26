@@ -50,7 +50,7 @@ Uint8List buildCsv(List<Expense> docs, String Function(String cf) personName) {
       'Data', 'Codice fiscale', 'Persona', 'Tipologia', 'Fornitore',
       'P.IVA fornitore', 'Sunto', 'Rigo', 'Regime', //
       'Totale', 'Importo ammesso', 'Rimborsato', 'Importo netto', 'Non ammesso',
-      'Anno fiscale', 'Importo POS', 'Note',
+      'Anno fiscale', 'Importo POS', 'Note', 'Pagato con', 'Da controllare',
     ].map(q).join(';'),
   ];
   for (final e in exportOrder(docs)) {
@@ -72,6 +72,8 @@ Uint8List buildCsv(List<Expense> docs, String Function(String cf) personName) {
       e.fiscalYear,
       e.posAmount == null ? '' : _eur(e.posAmount!),
       e.note,
+      e.pay.isEmpty ? '' : payLabels[e.pay],
+      docIssues(e).join(', '),
     ].map(q).join(';'));
   }
   return Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(rows.join('\r\n'))]);
@@ -448,6 +450,8 @@ Future<Uint8List> buildReportPdf({
           if (x.posAmount != null) 'POS ${_eur(x.posAmount!)}',
           if (x.refunded > 0) '${x.refundAll ? 'rimborsato per intero' : 'rimborsato'} ${_eur(x.refunded)}',
           if (x.notAdmitted > 0.005) 'non ammesso ${_eur(x.notAdmitted)}',
+          if (x.pay == 'cont') 'pagata in contanti' else if (x.pay == 'tracc') 'pagamento tracciabile',
+          if (cfWarning(x.category, x.cf) != null) 'senza codice fiscale',
         ].join(' · ');
         row(
             dc,

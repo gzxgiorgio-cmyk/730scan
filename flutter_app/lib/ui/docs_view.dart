@@ -324,6 +324,8 @@ class DocRow extends StatelessWidget {
                     if (who.isNotEmpty) Tag(who, kind: TagKind.person),
                     if (e.refunded > 0)
                       Tag(e.refundAll ? 'Rimborsato' : 'Rimborso ${euro(e.refunded)}', kind: TagKind.warn),
+                    for (final w in docIssues(e))
+                      Tag(w, kind: w == 'Pagamento da indicare' ? TagKind.warn : TagKind.none),
                   ]),
                 ]),
               ),
