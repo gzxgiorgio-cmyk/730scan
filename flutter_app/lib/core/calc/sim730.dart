@@ -724,7 +724,37 @@ class FamPerson {
   final String cf, name, rel, birth;
   final bool dis;
   final int? quota;
-  const FamPerson(this.cf, {this.name = '', this.rel = '', this.birth = '', this.dis = false, this.quota});
+
+  /// Reddito complessivo dell'anno (null se non indicato) e, per gli ascendenti, se convive con il dichiarante.
+  final double? income;
+  final bool conv;
+  const FamPerson(this.cf,
+      {this.name = '', this.rel = '', this.birth = '', this.dis = false, this.quota, this.income, this.conv = true});
+}
+
+/// Limite di reddito per essere a carico: 4.000 euro per i figli fino a 24 anni, 2.840,51 per gli altri.
+double caricoLimit(FamPerson e, int year) {
+  if (e.rel == 'fig') {
+    final b = personBirth(e.cf, e.birth, year);
+    if (b != null && year - b.y <= 24) return 4000;
+  }
+  return 2840.51;
+}
+
+/// Motivo per cui un familiare con un ruolo a carico non lo è (null se è a carico).
+String? notCaricoReason(FamPerson e, int year) {
+  final lim = caricoLimit(e, year);
+  if (e.income != null && e.income! > lim) {
+    return 'reddito ${_euroIt(e.income!)} oltre il limite di ${_euroIt(lim)}';
+  }
+  if (e.rel == 'alt' && !e.conv) return 'non convivente';
+  return null;
+}
+
+String _euroIt(double v) {
+  final c = (v * 100).round();
+  final i = (c ~/ 100).toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+  return '$i,${(c % 100).toString().padLeft(2, '0')} €';
 }
 
 class FamilyInfo {
@@ -746,6 +776,13 @@ FamilyInfo? familyFromPeople(List<FamPerson> people, int year) {
   final a = FamilyInfo(i)..cfs.add(i.cf);
   for (final e in people) {
     if (identical(e, i)) continue;
+    final why = (e.rel == 'con' || e.rel == 'fig' || e.rel == 'alt') ? notCaricoReason(e, year) : null;
+    if (why != null) {
+      // non a carico: niente detrazione per familiari e le sue spese restano fuori dalla dichiarazione
+      a.esclusi.add(e.cf);
+      a.dettagli.add('${who(e)}: non a carico ($why)');
+      continue;
+    }
     if (e.rel == 'con') {
       a.coniuge = true;
       a.cfs.add(e.cf);

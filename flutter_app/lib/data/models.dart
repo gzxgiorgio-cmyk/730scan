@@ -20,7 +20,7 @@ const relLabels = <String, String>{
   'dich': 'Dichiarante',
   'con': 'Coniuge',
   'fig': 'Figlio',
-  'alt': 'Altro familiare a carico',
+  'alt': 'Genitore o nonno a carico',
   'nc': 'Non a carico',
 };
 
@@ -37,13 +37,29 @@ class Person {
 
   /// Figli: 100 (a carico del dichiarante) o 50 (detrazione condivisa con l'altro genitore).
   final int quota;
-  const Person(this.name, this.cf, {this.rel = '', this.birth = '', this.dis = false, this.quota = 100});
+
+  /// Reddito complessivo per anno ('2026' → euro): oltre 2.840,51 (4.000 per i figli fino a 24 anni) non è a carico.
+  final Map<String, double> inc;
+
+  /// Genitori e nonni: a carico solo se convivono con il dichiarante.
+  final bool conv;
+  const Person(this.name, this.cf,
+      {this.rel = '', this.birth = '', this.dis = false, this.quota = 100, this.inc = const {}, this.conv = true});
+
+  double? incomeIn(int year) => inc['$year'];
 
   /// Nome da mostrare: il nome se c'è, altrimenti le prime lettere del codice fiscale.
   String get label => name.isNotEmpty ? name : (cf.length >= 6 ? '${cf.substring(0, 6)}…' : cf);
 
-  Person copyWith({String? name, String? rel, String? birth, bool? dis, int? quota}) => Person(name ?? this.name, cf,
-      rel: rel ?? this.rel, birth: birth ?? this.birth, dis: dis ?? this.dis, quota: quota ?? this.quota);
+  Person copyWith(
+          {String? name, String? rel, String? birth, bool? dis, int? quota, Map<String, double>? inc, bool? conv}) =>
+      Person(name ?? this.name, cf,
+          rel: rel ?? this.rel,
+          birth: birth ?? this.birth,
+          dis: dis ?? this.dis,
+          quota: quota ?? this.quota,
+          inc: inc ?? this.inc,
+          conv: conv ?? this.conv);
 
   Map<String, Object?> toJson() => {
         'name': name,
@@ -52,6 +68,8 @@ class Person {
         if (birth.isNotEmpty) 'birth': birth,
         if (dis) 'dis': true,
         if (quota == 50) 'quota': 50,
+        if (inc.isNotEmpty) 'inc': inc,
+        if (!conv) 'conv': false,
       };
   factory Person.fromJson(Map<String, Object?> j) => Person(j['name'] as String? ?? '', j['cf'] as String? ?? '',
       rel: j['rel'] as String? ?? '',
@@ -59,7 +77,21 @@ class Person {
           ? j['birth'] as String
           : '',
       dis: j['dis'] == true,
-      quota: j['quota'] == 50 || j['quota'] == '50' ? 50 : 100);
+      quota: j['quota'] == 50 || j['quota'] == '50' ? 50 : 100,
+      inc: incomesFromJson(j['inc']),
+      conv: j['conv'] != false);
+
+  /// Redditi per anno letti da un JSON (anni di 4 cifre, importi da 0 a 10 milioni).
+  static Map<String, double> incomesFromJson(Object? v) {
+    if (v is! Map) return const {};
+    final out = <String, double>{};
+    for (final e in v.entries) {
+      final k = '${e.key}';
+      final n = e.value is num ? (e.value as num).toDouble() : double.tryParse('${e.value}');
+      if (RegExp(r'^\d{4}$').hasMatch(k) && n != null && n.isFinite && n >= 0 && n < 1e7) out[k] = n;
+    }
+    return out;
+  }
 }
 
 /// Una spesa salvata nell'archivio.
@@ -85,6 +117,9 @@ class Expense {
   String? posText;
   double? posAmount;
 
+  /// Come è stata pagata: '' non indicato, 'tracc' carta, bancomat o bonifico, 'cont' contanti.
+  String pay;
+
   Expense({
     required this.id,
     required this.createdAt,
@@ -106,6 +141,7 @@ class Expense {
     this.imageFile,
     this.posText,
     this.posAmount,
+    this.pay = '',
   });
 
   /// Importo ammesso alla detrazione/deduzione, prima dei rimborsi.
@@ -141,6 +177,7 @@ class Expense {
         'imageFile': imageFile,
         'posText': posText,
         'posAmount': posAmount,
+        if (pay.isNotEmpty) 'pay': pay,
       };
 
   factory Expense.fromJson(Map<String, Object?> j) {
@@ -166,6 +203,64 @@ class Expense {
       imageFile: j['imageFile'] as String?,
       posText: j['posText'] as String?,
       posAmount: d(j['posAmount']),
+      pay: payValue(j['pay']),
     );
   }
+}
+
+/// Modi di pagamento, come nella web app.
+const payLabels = {'': 'Non indicato', 'tracc': 'Carta, bancomat o bonifico', 'cont': 'Contanti'};
+
+String payValue(Object? v) => v == 'tracc' || v == 'cont' ? v as String : '';
+
+final _publicSsn = RegExp(
+    r'\b(asl|asst|ats|ausl|ulss|asp|asur|azienda (ospedaliera|sanitaria|socio)|ospedal\w*|irccs|policlinico|sistema sanitario|servizio sanitario|ssn|ticket)\b',
+    caseSensitive: false);
+
+/// Vero se per questa spesa la detrazione richiede il pagamento tracciabile (legge 160/2019, commi 679-680):
+/// tutte le detrazioni al 19% tranne farmaci, dispositivi medici e prestazioni di strutture pubbliche o accreditate.
+bool needsTraceable(Expense e) => needsTraceableFor(e.category, e.type, '${e.supplier} ${e.summary}');
+
+bool needsTraceableFor(String category, String type, String text) {
+  if (regimeOf(category) != 'det') return false;
+  if (const ['E41', 'E57'].contains(category)) return false; // bonus casa: bonifico parlante, regola a parte
+  if (category == 'E1') {
+    if (type == 'farmacia') return false;
+    if (_publicSsn.hasMatch(text)) return false;
+  }
+  return true;
+}
+
+/// Avviso sul pagamento, o null se non serve.
+String? payWarning(String category, String type, String text, String pay) {
+  if (!needsTraceableFor(category, type, text)) return null;
+  if (pay == 'cont') {
+    return 'Pagata in contanti: per questa spesa la detrazione spetta solo con carta, bancomat o bonifico. '
+        'Fanno eccezione farmaci, dispositivi medici e strutture pubbliche o convenzionate.';
+  }
+  if (pay.isEmpty) return 'Per questa spesa la detrazione richiede il pagamento tracciabile: indica come hai pagato.';
+  return null;
+}
+
+/// Avviso per gli scontrini senza codice fiscale: senza, farmaci e spese sanitarie non sono detraibili.
+String? cfWarning(String category, String cf) => category == 'E1' && cf.isEmpty
+    ? 'Senza codice fiscale sullo scontrino la spesa sanitaria non è detraibile: chiedi lo scontrino «parlante» '
+        'o la fattura con il codice fiscale di chi ha pagato.'
+    : null;
+
+/// Modo di pagamento letto dal documento: carta o bonifico se ci sono lo scontrino POS o le parole tipiche,
+/// contanti se è scritto. '' se non si capisce.
+String guessPayment(String text, {bool pos = false}) {
+  // «Pagamento contante 0,00» (anche letto «009») vuol dire che in contanti non si è pagato nulla
+  final t = text.toLowerCase().replaceAll(RegExp(r'\b(contanti|contante)\s*0[.,]?0[09]\b'), ' ');
+  if (RegExp(r'\b(contanti|contante|cash)\b').hasMatch(t) &&
+      !RegExp(r'\b(bancomat|carta|pos|bonifico|visa|mastercard|maestro|pagobancomat|satispay)\b').hasMatch(t)) {
+    return 'cont';
+  }
+  if (pos ||
+      RegExp(r'\b(bancomat|pagobancomat|carta di credito|carta di debito|pagamento elettronico|pag\. elettronico|pos|bonifico|visa|mastercard|maestro|v pay|satispay|amex)\b')
+          .hasMatch(t)) {
+    return 'tracc';
+  }
+  return '';
 }

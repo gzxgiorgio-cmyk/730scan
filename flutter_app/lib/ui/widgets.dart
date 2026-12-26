@@ -38,7 +38,8 @@ class Kicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => context.pal.registro
       ? Text(text,
-          style: TextStyle(fontFamily: fontBody, fontSize: 12, color: color ?? context.pal.muted, fontWeight: FontWeight.w600))
+          style: TextStyle(
+              fontFamily: fontBody, fontSize: 12, color: color ?? context.pal.muted, fontWeight: FontWeight.w600))
       : Text(
           text.toUpperCase(),
           style: TextStyle(
@@ -210,16 +211,77 @@ class SumLine extends StatelessWidget {
       );
 }
 
-/// Etichetta sopra un campo, come nei moduli della web app.
+/// Spiegazioni in parole semplici dei termini del 730 (si aprono toccando la «i» accanto all'etichetta).
+const glossary = <String, String>{
+  'Rigo del 730': 'La riga del quadro E del modello 730 in cui va la spesa. Decide quanto vale lo sconto: per esempio '
+      'le spese sanitarie (E1) danno il 19% di quello che supera i primi 129,11 euro dell’anno.',
+  'Anno di competenza': 'L’anno in cui hai pagato la spesa. Va nella dichiarazione dell’anno dopo: una spesa pagata '
+      'nel 2026 va nel 730 del 2027.',
+  'Importo ammesso': 'La parte del documento che conta per lo sconto. Di solito è il totale; è meno quando una parte '
+      'non è detraibile, per esempio un prodotto non sanitario nello scontrino o la quota pagata dall’assicurazione.',
+  'Rimborso mutua o fondo': 'Quanto ti hanno restituito una mutua, un’assicurazione o il fondo sanitario aziendale. '
+      'Quella parte non è detraibile e viene tolta.',
+  'Pagato con': 'Per quasi tutte le detrazioni al 19% serve pagare con carta, bancomat o bonifico. In contanti vanno '
+      'bene solo farmaci, dispositivi medici e prestazioni di strutture pubbliche o convenzionate con il Servizio '
+      'sanitario. Conserva la ricevuta del POS o del bonifico.',
+  'Persona': 'Chi ha sostenuto la spesa o per chi è stata fatta: il codice fiscale scritto sullo scontrino o sulla '
+      'fattura. Le spese dei familiari a carico vanno nella dichiarazione di chi li ha a carico.',
+  'Redditi e ritenute': 'Il reddito di ogni quadro del 730 (A terreni, B fabbricati, C lavoro e pensione, D altri '
+      'redditi) e le ritenute IRPEF già trattenute. La CU è il riepilogo annuale che ricevi dal datore di lavoro o '
+      'dall’INPS: la trovi nel portale del datore di lavoro, su MyINPS o nel 730 precompilato dell’Agenzia delle Entrate.',
+};
+
+/// Apre la spiegazione di un termine del 730.
+void showTerm(BuildContext context, String term) => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(term, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(glossary[term] ?? '', style: const TextStyle(fontSize: 15, height: 1.4)),
+          ]),
+        ),
+      ),
+    );
+
+/// «i» toccabile che spiega un termine.
+class TermInfo extends StatelessWidget {
+  final String term;
+  const TermInfo(this.term, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Che cos’è: $term',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => showTerm(context, term),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Icon(Icons.info_outline, size: 16, color: context.pal.muted),
+          ),
+        ),
+      );
+}
+
+/// Etichetta sopra un campo, come nei moduli della web app; con la «i» se il termine ha una spiegazione.
 class FieldLabel extends StatelessWidget {
   final String text;
   const FieldLabel(this.text, {super.key});
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 5),
-        child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.pal.ink)),
-      );
+  Widget build(BuildContext context) {
+    final label = Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.pal.ink));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: glossary.containsKey(text)
+          ? Row(children: [Flexible(child: label), const SizedBox(width: 2), TermInfo(text)])
+          : label,
+    );
+  }
 }
 
 /// Scelta con un tocco tra poche alternative (persona, rigo del 730).

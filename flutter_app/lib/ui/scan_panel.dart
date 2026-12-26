@@ -137,6 +137,7 @@ class _ScanPanelState extends State<ScanPanel> {
           imageFile: imagePath,
           posText: an.posText,
           posAmount: parsed.pos?.amount,
+          pay: guessPayment('${out.text}\n${an.posText ?? ''}', pos: parsed.pos != null),
         ),
         out.ms,
       );

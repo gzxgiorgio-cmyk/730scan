@@ -32,6 +32,9 @@ class Store extends ChangeNotifier {
   /// Ultimo backup salvato (millisecondi dal 1970), 0 se mai.
   int lastBackup = 0;
 
+  /// Guida dei primi passi nascosta dall'utente.
+  bool guideHidden = false;
+
   /// Aspetto: 'auto' (come il sistema), 'light' o 'dark'.
   String look = 'auto';
 
@@ -95,6 +98,7 @@ class Store extends ChangeNotifier {
       if (j['style'] == 'registro') style = 'registro';
       final lb = j['lastBackup'];
       if (lb is int) lastBackup = lb;
+      guideHidden = j['guideHidden'] == true;
     } catch (e) {
       // file illeggibile: lo si mette da parte invece di perderlo
       await _file.rename(_damagedName());
@@ -135,6 +139,7 @@ class Store extends ChangeNotifier {
         'profiles': profiles.values.map((p) => p.toJson()).toList(),
         'look': look,
         'lastBackup': lastBackup,
+        if (guideHidden) 'guideHidden': true,
         'accent': accent,
         'textSize': textSize,
         'style': style,
@@ -176,6 +181,11 @@ class Store extends ChangeNotifier {
     if (lastBackup == 0) return 'Non hai ancora fatto un backup: salvalo da Altro → Salva backup.';
     final days = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(lastBackup)).inDays;
     return days > 14 ? 'Ultimo backup $days giorni fa: salvane uno nuovo da Altro → Salva backup.' : null;
+  }
+
+  Future<void> hideGuide() async {
+    guideHidden = true;
+    await _save();
   }
 
   Future<void> setAccent(String v) async {

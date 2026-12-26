@@ -293,7 +293,7 @@ class _CalcViewState extends State<CalcView> {
   }
 
   Widget _familyCard(Palette p, CalcRun? run) {
-    final fam = familyFromPeople(store.people.map(famPerson).toList(), widget.year);
+    final fam = familyFromPeople([for (final p in store.people) famPerson(p, widget.year)], widget.year);
     return CardBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Kicker('Famiglia', color: p.primary),
@@ -465,7 +465,7 @@ class _CalcViewState extends State<CalcView> {
         _recurringCard(p),
       ]);
     }
-    final fam = familyFromPeople(store.people.map(famPerson).toList(), widget.year);
+    final fam = familyFromPeople([for (final p in store.people) famPerson(p, widget.year)], widget.year);
     final rate = parseRate(prof.text('s-rate'), widget.year);
     final items = <(IconData, String)>[
       if (rate.isNotEmpty) (Icons.construction, '${rate.length} ${rate.length == 1 ? 'rata' : 'rate'} di lavori'),
@@ -673,7 +673,9 @@ class _CalcViewState extends State<CalcView> {
         final kindLabel = kinds[prof.text('s-kind')] ?? 'Dipendente';
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Kicker('Redditi e ritenute ${widget.year}', color: p.primary)),
+            Kicker('Redditi e ritenute ${widget.year}', color: p.primary),
+            const TermInfo('Redditi e ritenute'),
+            const Spacer(),
             if (readingCu)
               const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
             else
@@ -848,9 +850,9 @@ class _CalcViewState extends State<CalcView> {
       final saldo = ex.saldo;
       final tiles = [
         ex.completo
-            ? _tile(p, saldo > 0 ? 'Da versare con il 730' : 'A rimborso con il 730', saldo.abs(),
+            ? _tile(p, saldo > 0 ? 'Da versare con il 730 · stima' : 'A rimborso con il 730 · stima', saldo.abs(),
                 color: p.onPrimary, bg: p.primary, sub: 'IRPEF e addizionali, meno ritenute e acconti')
-            : _tile(p, 'IRPEF e addizionali dovute', ex.dovuto,
+            : _tile(p, 'IRPEF e addizionali dovute · stima', ex.dovuto,
                 color: p.onPrimary, bg: p.primary, sub: 'Inserisci le ritenute per vedere il saldo'),
         _tile(p, 'Risparmio grazie alle spese', n.totale ?? 0, color: p.primary, bg: p.tint),
         _tile(p, 'IRPEF netta senza spese', n.nettaSenza ?? 0),
@@ -862,6 +864,22 @@ class _CalcViewState extends State<CalcView> {
         return Wrap(spacing: 10, runSpacing: 10, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
       }));
       out.add(const SizedBox(height: 12));
+      if (run.cash > 0) {
+        out.addAll([
+          Notice(
+              '${euro(run.cash)} € di spese pagate in contanti sono contati nella stima, ma per quelle spese la '
+              'detrazione spetta solo con pagamento tracciabile: controllale nei documenti.',
+              bad: true),
+          const SizedBox(height: 10),
+        ]);
+      }
+      if (run.noPay > 0) {
+        out.addAll([
+          Notice('${run.noPay} ${run.noPay == 1 ? 'spesa richiede' : 'spese richiedono'} il pagamento tracciabile e '
+              'non ha${run.noPay == 1 ? '' : 'nno'} il modo di pagamento indicato: aprile e scegli «Pagato con».'),
+          const SizedBox(height: 10),
+        ]);
+      }
     } else {
       out.addAll([
         const Notice('Per il risparmio e il saldo serve il reddito (passo 2). Intanto vedi detrazioni e spese.'),

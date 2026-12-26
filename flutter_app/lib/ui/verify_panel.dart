@@ -59,6 +59,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
   late String person; // codice fiscale scelto, '' = nessuno, _other = scritto a mano
   String? posText;
   double? posAmount;
+  late String pay = e.pay;
   String message = '';
   String? error;
   bool busy = false;
@@ -155,6 +156,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
       }
       posText = out.text;
       posAmount = pos.amount;
+      if (pay.isEmpty) pay = 'tracc';
       _reread(note: 'Scontrino POS aggiunto: ${euro(pos.amount)} €.');
     } catch (err) {
       setState(() => message = 'Lettura non riuscita: $err');
@@ -181,6 +183,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
         if (pos != null) {
           posText = out.text;
           posAmount = pos.amount;
+          if (pay.isEmpty) pay = 'tracc';
           _reread(note: 'Scontrino POS trovato $how nella foto: ${euro(pos.amount)} €.');
           return;
         }
@@ -313,7 +316,8 @@ class _VerifyPanelState extends State<VerifyPanel> {
       ..note = note.text.trim()
       ..imageFile = img
       ..posText = posText
-      ..posAmount = posAmount;
+      ..posAmount = posAmount
+      ..pay = pay;
     await store.upsert(e);
     // codice fiscale nuovo: entra tra le persone note, così le prossime letture lo riconoscono
     if (cf.isNotEmpty && cfValid(cf) && store.personByCf(cf) == null) {
@@ -567,6 +571,7 @@ class _VerifyPanelState extends State<VerifyPanel> {
                 )
               : _chosen('${shortCat(category)} ${catName(category)}', () => setState(() => pickCat = true)),
         ),
+        if (cfWarning(category, person == _other ? cfManual.text.trim() : person) case final w?) Notice(w),
         if (category == 'ND')
           const Notice('Da classificare: non entra nei totali finché non scegli un rigo.')
         else if (meta != null && meta.hint.isNotEmpty)
@@ -601,6 +606,16 @@ class _VerifyPanelState extends State<VerifyPanel> {
           _labeled('Sunto', TextField(controller: summary, decoration: const InputDecoration(hintText: 'Es. visita'))),
         ),
         _labeled('Note', TextField(controller: note, maxLines: 2, minLines: 1)),
+        _labeled(
+          'Pagato con',
+          PickChips<String>(
+            items: const [('tracc', 'Carta, bancomat o bonifico'), ('cont', 'Contanti'), ('', 'Non so')],
+            selected: pay,
+            onPick: (v) => setState(() => pay = v),
+          ),
+        ),
+        if (payWarning(category, type, '${supplier.text} ${summary.text}', pay) case final w?)
+          Notice(w, bad: pay == 'cont'),
         if (posAmount != null)
           Row(children: [
             Icon(Icons.credit_card, size: 18, color: p.primary),
@@ -726,6 +741,11 @@ class _VerifyPanelState extends State<VerifyPanel> {
           row('P.IVA fornitore', e.supplierVat, mono: true),
           if (e.summary.isNotEmpty) row('Sunto', e.summary),
           if (e.posAmount != null) row('Scontrino POS', '${euro(e.posAmount!)} €', mono: true),
+          if (e.pay.isNotEmpty) row('Pagato con', payLabels[e.pay]!),
+          if (payWarning(e.category, e.type, '${e.supplier} ${e.summary}', e.pay) case final w?)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Notice(w, bad: e.pay == 'cont')),
+          if (cfWarning(e.category, e.cf) case final w?)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Notice(w)),
           if (e.note.isNotEmpty) row('Note', e.note),
           if (reg == 'none')
             const Padding(

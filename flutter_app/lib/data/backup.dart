@@ -81,6 +81,7 @@ String buildBackupJson(List<Expense> expenses, List<Person> people, Uint8List? F
       'ocr': e.rawText,
       'posText': e.posText ?? '',
       'posAmount': e.posAmount,
+      'pay': e.pay,
       'fiscalYear': '${e.fiscalYear}',
       'created': e.createdAt.toUtc().toIso8601String(),
       'image': img == null ? '' : _dataUrl(img),
@@ -184,6 +185,7 @@ BackupContent readBackup(String text, {String? password, int? fallbackYear}) {
       rawText: _str(d['ocr'], 30000),
       posText: _str(d['posText'], 2000).isEmpty ? null : _str(d['posText'], 2000),
       posAmount: pa == null || pa == '' || _num(pa) <= 0 ? null : _num(pa),
+      pay: payValue(d['pay']),
     ));
     final m = d['image'] is String ? imgRe.firstMatch(d['image'] as String) : null;
     if (m != null) {
@@ -204,7 +206,9 @@ BackupContent readBackup(String text, {String? password, int? fallbackYear}) {
         rel: rel is String && const ['dich', 'con', 'fig', 'alt', 'nc'].contains(rel) ? rel : '',
         birth: birth is String && dateRe.hasMatch(birth) ? birth : '',
         dis: p['dis'] == true,
-        quota: p['quota'] == 50 || p['quota'] == '50' ? 50 : 100));
+        quota: p['quota'] == 50 || p['quota'] == '50' ? 50 : 100,
+        inc: Person.incomesFromJson(p['inc']),
+        conv: p['conv'] != false));
   }
   final profiles = <CalcProfile>[];
   if (j is Map && j['profiles'] is List) {

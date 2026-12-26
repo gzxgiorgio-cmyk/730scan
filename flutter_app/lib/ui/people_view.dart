@@ -4,7 +4,8 @@ import '../data/models.dart';
 import '../data/report.dart';
 import '../data/store.dart';
 import 'format.dart';
-import '../core/calc/sim730.dart' show cfBirth, personBirth;
+import '../core/calc/sim730.dart' show cfBirth, personBirth, notCaricoReason;
+import '../data/calc.dart' show famPerson;
 import 'calc_view.dart' show figlioSpiegazione;
 import 'theme.dart';
 import 'widgets.dart';
@@ -56,6 +57,10 @@ class _PeopleViewState extends State<PeopleView> {
     var rel = x.rel;
     var dis = x.dis;
     var quota = x.quota;
+    var conv = x.conv;
+    final inc0 = x.incomeIn(year);
+    final income = TextEditingController(
+        text: inc0 == null ? '' : inc0.toStringAsFixed(2).replaceAll('.', ',').replaceAll(',00', ''));
     final b0 = personBirth(x.cf, x.birth, year);
     final birth = TextEditingController(
         text: b0 == null ? '' : '${b0.d.toString().padLeft(2, '0')}/${b0.m.toString().padLeft(2, '0')}/${b0.y}');
@@ -90,6 +95,28 @@ class _PeopleViewState extends State<PeopleView> {
                   onPick: (v) => set(() => quota = v),
                 ),
               ],
+              if (rel == 'alt')
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: conv,
+                  title: const Text('Convive con il dichiarante', style: TextStyle(fontSize: 14)),
+                  subtitle: const Text('Dal 2025 genitori e nonni sono a carico solo se conviventi',
+                      style: TextStyle(fontSize: 12)),
+                  onChanged: (v) => set(() => conv = v),
+                ),
+              if (rel == 'con' || rel == 'fig' || rel == 'alt') ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: income,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: TextStyle(fontFamily: fontMono),
+                  decoration: InputDecoration(
+                    labelText: 'Reddito nel $year (EUR, facoltativo)',
+                    helperText: 'A carico solo fino a 2.840,51 € (4.000 € per i figli fino a 24 anni)',
+                    helperMaxLines: 2,
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               TextField(
                 controller: birth,
@@ -118,7 +145,15 @@ class _PeopleViewState extends State<PeopleView> {
       final fromCf = cfBirth(x.cf, year);
       final same = fromCf != null &&
           iso == '${fromCf.y}-${fromCf.m.toString().padLeft(2, '0')}-${fromCf.d.toString().padLeft(2, '0')}';
-      await store.savePerson(x.copyWith(name: n.text.trim(), rel: rel, dis: dis, quota: quota, birth: same ? '' : iso));
+      final incs = Map<String, double>.of(x.inc);
+      final v = double.tryParse(income.text.trim().replaceAll('.', '').replaceAll(',', '.'));
+      if (v == null || v < 0) {
+        incs.remove('$year');
+      } else {
+        incs['$year'] = v;
+      }
+      await store.savePerson(x.copyWith(
+          name: n.text.trim(), rel: rel, dis: dis, quota: quota, birth: same ? '' : iso, inc: incs, conv: conv));
     }
     if (res == 'remove') await store.removePerson(x.cf);
   }
@@ -203,6 +238,10 @@ class _PeopleViewState extends State<PeopleView> {
                       style: TextStyle(fontSize: 12.5, color: p.muted),
                     ),
                   if (x.rel == 'fig') Text(figlioSpiegazione(x, year), style: TextStyle(fontSize: 12, color: p.muted)),
+                  if (const ['con', 'fig', 'alt'].contains(x.rel))
+                    if (notCaricoReason(famPerson(x, year), year) case final why?)
+                      Text('Non a carico nel $year: $why. Le sue spese restano fuori dal calcolo.',
+                          style: TextStyle(fontSize: 12, color: p.bad, fontWeight: FontWeight.w600)),
                 ]),
                 trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

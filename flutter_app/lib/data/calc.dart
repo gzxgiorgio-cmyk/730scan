@@ -187,17 +187,29 @@ class CalcRun {
   final int esclusi; // documenti di persone non a carico, fuori dal calcolo
   final int people;
   final int docs;
+
+  /// Spese contate nella stima che richiedono il pagamento tracciabile: pagate in contanti, o senza modo indicato.
+  final double cash;
+  final int noPay;
   const CalcRun(
-      this.s, this.has, this.income, this.parts, this.family, this.famiglia, this.esclusi, this.people, this.docs);
+      this.s, this.has, this.income, this.parts, this.family, this.famiglia, this.esclusi, this.people, this.docs,
+      {this.cash = 0, this.noPay = 0});
 }
 
-FamPerson famPerson(Person p) =>
-    FamPerson(p.cf, name: p.name, rel: p.rel, birth: p.birth, dis: p.dis, quota: p.quota == 50 ? 50 : null);
+/// Persona per il calcolo dell'anno [year] (il reddito del familiare cambia di anno in anno).
+FamPerson famPerson(Person p, int year) => FamPerson(p.cf,
+    name: p.name,
+    rel: p.rel,
+    birth: p.birth,
+    dis: p.dis,
+    quota: p.quota == 50 ? 50 : null,
+    income: p.incomeIn(year),
+    conv: p.conv);
 
 /// Calcola il 730 dell'anno [year] con il profilo [prof]. [person]: filtro quando non c'è un dichiarante
 /// ('' tutte, '_none' senza codice fiscale). Null se non ci sono né documenti né reddito.
 CalcRun? runCalc(List<Expense> expenses, List<Person> people, CalcProfile prof, int year, {String person = ''}) {
-  final fam = familyFromPeople(people.map(famPerson).toList(), year);
+  final fam = familyFromPeople([for (final p in people) famPerson(p, year)], year);
   bool inYear(Expense e) => e.fiscalYear == year;
   bool counted(Expense e) => (CAT_META[e.category]?.regime ?? 'none') != 'none';
   final docs = fam != null
@@ -262,8 +274,11 @@ CalcRun? runCalc(List<Expense> expenses, List<Person> people, CalcProfile prof, 
     ),
   );
   final esclusi = fam == null ? 0 : expenses.where((e) => inYear(e) && !fam.cfs.contains(e.cf) && counted(e)).length;
+  final traced = docs.where(needsTraceable);
   return CalcRun(s, has, income, parts, fam, famiglia, esclusi,
-      docs.map((e) => e.cf.isEmpty ? '-' : e.cf).toSet().length, docs.length);
+      docs.map((e) => e.cf.isEmpty ? '-' : e.cf).toSet().length, docs.length,
+      cash: round2(traced.where((e) => e.pay == 'cont').fold(0.0, (a, e) => a + e.net)),
+      noPay: traced.where((e) => e.pay.isEmpty).length);
 }
 
 /// Formula della detrazione per lavoro o pensione, come la spiega la web app.

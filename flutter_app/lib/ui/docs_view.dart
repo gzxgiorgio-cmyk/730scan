@@ -18,7 +18,18 @@ class DocsView extends StatefulWidget {
   final int year;
   final ValueChanged<Expense> onOpen;
   final String? selectedId;
-  const DocsView({super.key, required this.store, required this.year, required this.onOpen, this.selectedId});
+
+  /// Per la guida dei primi passi: apre una scheda (2 Persone, 3 Altro, 4 Calcolo) o la scansione.
+  final ValueChanged<int>? onGo;
+  final VoidCallback? onScan;
+  const DocsView(
+      {super.key,
+      required this.store,
+      required this.year,
+      required this.onOpen,
+      this.selectedId,
+      this.onGo,
+      this.onScan});
 
   @override
   State<DocsView> createState() => _DocsViewState();
@@ -44,6 +55,95 @@ class _DocsViewState extends State<DocsView> {
     return query.toLowerCase().split(RegExp(r'\s+')).every(hay.contains);
   }
 
+  /// Primi passi per chi apre l'app la prima volta; sparisce quando sono fatti tutti o se la si nasconde.
+  Widget? _guide(BuildContext context) {
+    final st = widget.store;
+    if (st.guideHidden) return null;
+    final p = context.pal;
+    final prof = st.profiles['${widget.year}'];
+    final steps = [
+      (
+        st.people.any((x) => x.rel == 'dich'),
+        'Chi c’è in famiglia',
+        'In Persone aggiungi te e i familiari con il codice fiscale, e indica chi è il dichiarante.',
+        'Persone',
+        () => widget.onGo?.call(2),
+      ),
+      (
+        st.expenses.isNotEmpty,
+        'La prima spesa',
+        'Fotografa uno scontrino o una fattura: data, importo e persona si leggono da soli, tu controlli.',
+        'Scansiona',
+        () => widget.onScan?.call(),
+      ),
+      (
+        prof != null && prof.number('s-income') + prof.number('s-altri') > 0,
+        'Il reddito',
+        'Nel Calcolo carica la CU (il riepilogo annuale del datore di lavoro o dell’INPS) o scrivi il reddito.',
+        'Calcolo',
+        () => widget.onGo?.call(4),
+      ),
+      (
+        st.lastBackup != 0,
+        'Il backup',
+        'I dati stanno solo su questo dispositivo: salvane una copia da Altro, per non perderli.',
+        'Altro',
+        () => widget.onGo?.call(3),
+      ),
+    ];
+    if (steps.every((s) => s.$1)) return null;
+    return CardBox(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Kicker('Per iniziare', color: p.primary)),
+          TextButton(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: () async {
+              await st.hideGuide();
+              if (mounted) setState(() {});
+            },
+            child: const Text('Nascondi'),
+          ),
+        ]),
+        Text('L’anno in alto è quello delle spese: le spese del ${widget.year} vanno nel 730 del ${widget.year + 1}.',
+            style: TextStyle(fontSize: 12.5, color: p.muted)),
+        const SizedBox(height: 6),
+        for (final (i, (done, title, text, action, go)) in steps.indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: done ? p.primary : p.tint, shape: BoxShape.circle),
+                child: done
+                    ? Icon(Icons.check, size: 15, color: p.onPrimary)
+                    : Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.primary)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: done ? p.muted : p.ink,
+                          decoration: done ? TextDecoration.lineThrough : null)),
+                  if (!done) Text(text, style: TextStyle(fontSize: 12.5, color: p.muted)),
+                ]),
+              ),
+              if (!done)
+                TextButton(
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: go,
+                  child: Text(action),
+                ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -59,7 +159,8 @@ class _DocsViewState extends State<DocsView> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       children: [
-        if (reminder != null) ...[Notice(reminder), const SizedBox(height: 10)],
+        if (_guide(context) case final g?) ...[g, const SizedBox(height: 10)],
+        if (reminder != null && widget.store.lastBackup != 0) ...[Notice(reminder), const SizedBox(height: 10)],
         Paper(
           child: Builder(builder: (context) {
             final p = context.pal; // colori di dentro il riepilogo

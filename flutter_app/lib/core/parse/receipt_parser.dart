@@ -1565,7 +1565,8 @@ final _versTot = RegExp(
 
 // Ricevute scritte a mano: data senza separatori dopo «Data» («141220.26») e totali senza virgola
 // («TOTALE E14800», «da Pagare € 150. co»), che altrimenti si perdono o diventano importi enormi.
-final _handDate = RegExp(r'(\bdata\b[^\d\n]{0,8})(\d{2})[ .]?(\d{2})[ .]?\d?[ .]?20[ .]?(\d{2})(?!\d)', caseSensitive: false);
+final _handDate =
+    RegExp(r'(\bdata\b[^\d\n]{0,8})(\d{2})[ .]?(\d{2})[ .]?\d?[ .]?20[ .]?(\d{2})(?!\d)', caseSensitive: false);
 final _handTotLine = RegExp(r'da\s*pagare|totale', caseSensitive: false);
 final _handCents = RegExp(r'(?<![\d.,])[€eE]?\s?(\d{1,4})(?:[.,]\s*|\s+)(?:00|oo|co|0o|o0|c0)(?![\w])');
 final _handGlued = RegExp(r'(?<![\d.,])[€E]?(\d{3,4})00(?!\d)');

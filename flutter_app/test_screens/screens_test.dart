@@ -167,6 +167,17 @@ void main() {
     await store.markBackup();
   });
 
+  testWidgets('telefono: primo avvio', (t) async {
+    final fresh = Store.memory();
+    await _shot(t, 'telefono_0_primo_avvio', _app(AppShell(store: fresh)), phone, 2);
+  });
+  testWidgets(
+      'telefono: persona con reddito',
+      (t) => _shot(t, 'telefono_4b_persona', _app(AppShell(store: store)), phone, 2, act: () async {
+            await t.tap(find.text('Persone'));
+            await t.pumpAndSettle();
+            await t.tap(find.text('Anna').last);
+          }));
   testWidgets('telefono: documenti', (t) => _shot(t, 'telefono_1_documenti', _app(AppShell(store: store)), phone, 2));
   testWidgets(
       'telefono: documenti, dettaglio aperto',

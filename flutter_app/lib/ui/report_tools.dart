@@ -308,8 +308,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
     Widget line(String date, String text, double v, {String? sub}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-                width: 86, child: Text(isoToIt(date), style: TextStyle(fontFamily: fontMono, fontSize: 12.5))),
+            SizedBox(width: 86, child: Text(isoToIt(date), style: TextStyle(fontFamily: fontMono, fontSize: 12.5))),
             Expanded(
               child: Text.rich(
                   TextSpan(children: [

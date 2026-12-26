@@ -223,7 +223,8 @@ class _AppShellState extends State<AppShell> {
       2 => PeopleView(store: store, year: year),
       3 => MoreView(store: store),
       4 => CalcView(key: ValueKey('calc$year'), store: store, year: year, onOpenPeople: () => setState(() => tab = 2)),
-      _ => DocsView(store: store, year: year, onOpen: _open),
+      _ =>
+        DocsView(store: store, year: year, onOpen: _open, onGo: (t) => setState(() => tab = t), onScan: () => _scan()),
     };
     return Scaffold(
       appBar: AppBar(
@@ -346,7 +347,13 @@ class _AppShellState extends State<AppShell> {
       _ => Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
             width: 430,
-            child: DocsView(store: store, year: year, onOpen: _open, selectedId: selectedId),
+            child: DocsView(
+                store: store,
+                year: year,
+                onOpen: _open,
+                selectedId: selectedId,
+                onGo: (t) => setState(() => tab = t),
+                onScan: () => _scan()),
           ),
           VerticalDivider(width: 1, color: p.line),
           Expanded(child: _detail()),
