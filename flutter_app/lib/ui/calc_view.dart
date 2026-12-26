@@ -599,7 +599,10 @@ class _CalcViewState extends State<CalcView> {
 
   Widget _mini(Palette p, String label, Widget field) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600)),
+        Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600)),
         const SizedBox(height: 3),
         field,
       ]);
@@ -620,7 +623,7 @@ class _CalcViewState extends State<CalcView> {
         prof.number('s-fabm');
     final totRit = prof.number('s-rit') + prof.number('s-rit-d');
     final missing = [
-      for (final (q, t) in const [('D', 'Altri redditi'), ('A', 'Terreni'), ('B', 'Fabbricati')])
+      for (final (q, t) in const [('A', 'Terreni'), ('B', 'Fabbricati'), ('D', 'Altri redditi')])
         if (!_hasQ(q)) (q, t),
     ];
     return CardBox(
@@ -692,6 +695,11 @@ class _CalcViewState extends State<CalcView> {
               ],
             ]),
           ),
+          if (_hasQ('A')) _qRow(p, col, q: 'A', title: 'Terreni', income: 's-terr', carried: true),
+          if (_hasQ('B')) ...[
+            _qRow(p, col, q: 'B', title: 'Fabbricati', sub: 'altri immobili', income: 's-faba', carried: true),
+            _qRow(p, col, title: 'Prima casa e pertinenze', income: 's-fabm', carried: true),
+          ],
           _qRow(p, col, q: 'C', title: 'Lavoro o pensione', income: 's-income', rit: 's-rit'),
           Padding(
             padding: const EdgeInsets.only(left: 32, bottom: 4),
@@ -738,11 +746,6 @@ class _CalcViewState extends State<CalcView> {
           if (_hasQ('D'))
             _qRow(p, col,
                 q: 'D', title: 'Altri redditi', sub: 'es. lavoro occasionale', income: 's-altri', rit: 's-rit-d'),
-          if (_hasQ('A')) _qRow(p, col, q: 'A', title: 'Terreni', income: 's-terr', carried: true),
-          if (_hasQ('B')) ...[
-            _qRow(p, col, q: 'B', title: 'Fabbricati', sub: 'altri immobili', income: 's-faba', carried: true),
-            _qRow(p, col, title: 'Prima casa e pertinenze', income: 's-fabm', carried: true),
-          ],
           if (missing.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -761,9 +764,9 @@ class _CalcViewState extends State<CalcView> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: _mini(p, 'Acconti IRPEF', _cell('s-acc'))),
             const SizedBox(width: 8),
-            Expanded(child: _mini(p, 'Add. reg. trattenuta', _cell('s-atr-r'))),
+            Expanded(child: _mini(p, 'Add. regionale', _cell('s-atr-r'))),
             const SizedBox(width: 8),
-            Expanded(child: _mini(p, 'Add. com. trattenuta', _cell('s-atr-c'))),
+            Expanded(child: _mini(p, 'Add. comunale', _cell('s-atr-c'))),
           ]),
           if (totInc > 0) ...[
             const SizedBox(height: 8),
