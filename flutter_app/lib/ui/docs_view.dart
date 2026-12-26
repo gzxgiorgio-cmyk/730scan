@@ -37,6 +37,7 @@ class DocsView extends StatefulWidget {
 
 class _DocsViewState extends State<DocsView> {
   bool detail = false;
+  bool guideOpen = false; // con documenti già salvati la guida resta chiusa su una riga
   String query = '';
 
   bool _match(Expense e) {
@@ -92,6 +93,20 @@ class _DocsViewState extends State<DocsView> {
       ),
     ];
     if (steps.every((s) => s.$1)) return null;
+    final left = steps.where((s) => !s.$1).length;
+    if (st.expenses.isNotEmpty && !guideOpen) {
+      return CardBox(
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+        child: Row(children: [
+          Icon(Icons.flag_outlined, size: 18, color: p.primary),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text('Per iniziare: ${left == 1 ? 'manca un passo' : 'mancano $left passi'}',
+                  style: const TextStyle(fontWeight: FontWeight.w600))),
+          TextButton(onPressed: () => setState(() => guideOpen = true), child: const Text('Mostra')),
+        ]),
+      );
+    }
     return CardBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
