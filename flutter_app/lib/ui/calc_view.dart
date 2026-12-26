@@ -577,6 +577,7 @@ class _CalcViewState extends State<CalcView> {
 
   /// Riga di un quadro: lettera, nome, reddito e (se c'è) ritenute.
   /// Con [col] = 0 (schermi stretti) il nome sta sopra e le due caselle sotto, affiancate.
+  /// Succede anche con il testo ingrandito dalle impostazioni.
   Widget _qRow(Palette p, double col,
       {String? q, required String title, String? sub, required String income, String? rit, bool carried = false}) {
     if (col <= 0) {
