@@ -111,7 +111,7 @@ class _PeopleViewState extends State<PeopleView> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   style: TextStyle(fontFamily: fontMono),
                   decoration: InputDecoration(
-                    labelText: 'Reddito nel $year (EUR, facoltativo)',
+                    labelText: 'Reddito $year in euro (facoltativo)',
                     helperText: 'A carico solo fino a 2.840,51 € (4.000 € per i figli fino a 24 anni)',
                     helperMaxLines: 2,
                   ),
