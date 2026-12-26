@@ -260,8 +260,7 @@ void main() {
       (t) => _shot(t, 'telefono_9e_calcolo_redditi', _app(AppShell(store: store)), phone, 2, act: () async {
             await t.tap(find.text('Calcolo'));
             await t.pumpAndSettle();
-            await t.scrollUntilVisible(find.text('Lavoro o pensione'), 200);
-            await t.drag(find.byType(ListView).first, const Offset(0, 160));
+            await t.drag(find.byType(ListView).first, const Offset(0, -330));
           }));
   testWidgets('PC: calcolo 730',
       (t) => _shot(t, 'pc_4_calcolo', _app(AppShell(store: store)), pc, 1, act: () => t.tap(find.text('Calcolo 730'))));
