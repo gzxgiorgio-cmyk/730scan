@@ -541,7 +541,7 @@ class _CalcViewState extends State<CalcView> {
   }
 
   /// Casella numerica compatta, allineata a destra; bordo colorato se il dato riportato va controllato.
-  Widget _cell(String k, {String hint = '0', bool integer = false}) {
+  Widget _cell(String k, {String hint = '0', bool integer = false, String? prefix}) {
     final p = context.pal;
     final flagged = prof.pendingCarried.contains(k);
     final side = BorderSide(color: flagged ? p.accent : p.line, width: flagged ? 1.6 : 1);
@@ -553,6 +553,14 @@ class _CalcViewState extends State<CalcView> {
       decoration: InputDecoration(
         hintText: hint,
         contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+        // sul telefono il nome della colonna sta dentro la casella, sempre visibile
+        prefixIcon: prefix == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(left: 10, right: 4),
+                child: Text(prefix, style: TextStyle(fontSize: 12, color: p.muted)),
+              ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: side),
       ),
       onChanged: (v) => _setNum(k, v),
@@ -568,8 +576,41 @@ class _CalcViewState extends State<CalcView> {
       );
 
   /// Riga di un quadro: lettera, nome, reddito e (se c'è) ritenute.
+  /// Con [col] = 0 (schermi stretti) il nome sta sopra e le due caselle sotto, affiancate.
   Widget _qRow(Palette p, double col,
       {String? q, required String title, String? sub, required String income, String? rit, bool carried = false}) {
+    if (col <= 0) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            q == null ? const SizedBox(width: 24) : _badge(p, q),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(
+                      text: title,
+                      style: TextStyle(fontWeight: q == null ? FontWeight.w500 : FontWeight.w600, color: p.ink)),
+                  if (sub != null) TextSpan(text: '  $sub', style: TextStyle(fontSize: 12, color: p.muted)),
+                ]),
+                style: const TextStyle(fontSize: 13.5),
+              ),
+            ),
+            if (carried) ...[const SizedBox(width: 5), Icon(Icons.autorenew, size: 13, color: p.muted)],
+          ]),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 32),
+            child: Row(children: [
+              Expanded(child: _cell(income, prefix: 'Reddito')),
+              const SizedBox(width: 8),
+              Expanded(child: rit == null ? const SizedBox.shrink() : _cell(rit, prefix: 'Ritenute')),
+            ]),
+          ),
+        ]),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(children: [
@@ -629,7 +670,9 @@ class _CalcViewState extends State<CalcView> {
     return CardBox(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       child: LayoutBuilder(builder: (context, box) {
-        final col = box.maxWidth < 420 ? 92.0 : 120.0;
+        // colonne affiancate solo se il nome del quadro ci sta comodo (conta anche la dimensione del testo)
+        final wideCol = box.maxWidth < 480 ? 104.0 : 120.0;
+        final col = box.maxWidth - 32 - 2 * wideCol - 12 >= MediaQuery.textScalerOf(context).scale(150) ? wideCol : 0.0;
         final kindLabel = kinds[prof.text('s-kind')] ?? 'Dipendente';
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -680,21 +723,22 @@ class _CalcViewState extends State<CalcView> {
             ),
           if (cuMsg.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Notice(cuMsg)),
           // intestazione delle colonne
-          Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 2),
-            child: Row(children: [
-              const Spacer(),
-              for (final t in ['Reddito', 'Ritenute']) ...[
-                const SizedBox(width: 6),
-                SizedBox(
-                    width: col,
-                    child: Text(t.toUpperCase(),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                            fontSize: 10.5, letterSpacing: 0.6, color: p.muted, fontWeight: FontWeight.w700))),
-              ],
-            ]),
-          ),
+          if (col > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 2),
+              child: Row(children: [
+                const Spacer(),
+                for (final t in ['Reddito', 'Ritenute']) ...[
+                  const SizedBox(width: 6),
+                  SizedBox(
+                      width: col,
+                      child: Text(t.toUpperCase(),
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                              fontSize: 10.5, letterSpacing: 0.6, color: p.muted, fontWeight: FontWeight.w700))),
+                ],
+              ]),
+            ),
           if (_hasQ('A')) _qRow(p, col, q: 'A', title: 'Terreni', income: 's-terr', carried: true),
           if (_hasQ('B')) ...[
             _qRow(p, col, q: 'B', title: 'Fabbricati', sub: 'altri immobili', income: 's-faba', carried: true),
