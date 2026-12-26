@@ -56,6 +56,42 @@ class _DocsViewState extends State<DocsView> {
     return query.toLowerCase().split(RegExp(r'\s+')).every(hay.contains);
   }
 
+  /// Totali della ricerca: per ogni persona trovata, il totale dell'anno oltre ai totali per mese più sotto.
+  Widget _searchTotals(BuildContext context, List<Expense> items) {
+    final p = context.pal;
+    final per = <String, (double, double, int)>{};
+    for (final e in items) {
+      final (net, spent, n) = per[e.cf] ?? (0.0, 0.0, 0);
+      per[e.cf] = (net + e.net, spent + e.amount, n + 1);
+    }
+    final keys = per.keys.toList()..sort((a, b) => widget.store.personName(a).compareTo(widget.store.personName(b)));
+    String who(String cf) {
+      final n = widget.store.personName(cf);
+      return n.isNotEmpty ? n : (cf.isEmpty ? 'Senza persona' : cf);
+    }
+
+    return Paper(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Kicker(
+            items.isEmpty
+                ? 'Nessun documento trovato'
+                : 'Ricerca · ${items.length} ${items.length == 1 ? 'documento' : 'documenti'} nel ${widget.year}',
+            color: p.primary),
+        if (items.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          for (final k in keys)
+            SumLine('Totale ${widget.year} · ${who(k)}', per[k]!.$1, count: '${per[k]!.$3}', strong: keys.length == 1),
+          if (keys.length > 1)
+            SumLine('Totale ${widget.year} della ricerca', items.fold(0.0, (a, e) => a + e.net), strong: true),
+          Text(
+              'Importi ammessi (al netto dei rimborsi); speso in tutto ${euro(items.fold(0.0, (a, e) => a + e.amount))}. '
+              'Sotto, gli stessi documenti divisi per mese.',
+              style: TextStyle(fontSize: 12, color: p.muted)),
+        ],
+      ]),
+    );
+  }
+
   /// Primi passi per chi apre l'app la prima volta; sparisce quando sono fatti tutti o se la si nasconde.
   Widget? _guide(BuildContext context) {
     final st = widget.store;
@@ -259,6 +295,7 @@ class _DocsViewState extends State<DocsView> {
                   textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
             ]),
           ),
+        if (query.isNotEmpty) _searchTotals(context, items),
         for (final g in groups.entries) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
