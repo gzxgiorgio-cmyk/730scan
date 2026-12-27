@@ -43,7 +43,8 @@ String _mostYear(List<TsRow> rows) {
   return keys.isEmpty ? '' : keys.first;
 }
 
-bool _vet(String type) => RegExp(r'^FV\b', caseSensitive: false).hasMatch(type.trim());
+// FV farmaco veterinario, SV spese veterinarie (così nel CSV del Sistema TS): rigo E8 codice 29, non E1
+bool _vet(String type) => RegExp(r'^[FS]V\b', caseSensitive: false).hasMatch(type.trim());
 
 void _finish(TsRow e, {bool sheet = false}) {
   if (!(e.total >= 0)) e.total = round2(e.items.fold<double>(0, (s, t) => s + t.amount));
@@ -286,4 +287,46 @@ TsResult compareTs(List<TsRow> e, List<TsDoc> t) {
     t.where((d) => !used.contains(d.id)).toList(),
     e.where((r) => r.detrAmount <= 0).toList(),
   );
+}
+
+/// Impronta del contenuto: due file uguali (stesse spese) hanno la stessa impronta, qualunque sia il nome.
+String tsSignature(TsList s) =>
+    [for (final r in s.rows) '${r.date}|${r.numero}|${r.vat}|${r.total.toStringAsFixed(2)}'].join(';');
+
+/// Una riga della tabella finale del controllo: un documento del precompilato, dell'app o di entrambi.
+class TsLine {
+  final String date, supplier;
+  final double? ts, app;
+
+  /// ok, ins (corrisponde, con rimborso o importo ammesso ridotto), diff, missing (manca nell'app),
+  /// extra (solo nell'app), out (fuori dal rigo E1: non detraibile o veterinaria), year (altro anno)
+  final String status;
+  final String? docId;
+  const TsLine(this.date, this.supplier, this.ts, this.app, this.status, {this.docId});
+}
+
+const tsStatusLabels = {
+  'ok': 'Corrisponde',
+  'ins': 'Corrisponde (con rimborso)',
+  'diff': 'Importo diverso',
+  'missing': 'Manca nell\u2019app',
+  'extra': 'Manca nel precompilato',
+  'out': 'Fuori dal rigo E1',
+  'year': 'Altro anno',
+};
+
+/// Tutte le righe del confronto in ordine di data.
+List<TsLine> tsTable(TsResult m, List<TsRow> otherYear) {
+  final out = <TsLine>[
+    for (final x in m.pairs)
+      TsLine(
+          x.d.date, x.d.supplier.isNotEmpty ? x.d.supplier : tsShortName(x.r.name), x.r.detrAmount, x.d.amount, x.kind,
+          docId: x.d.id),
+    for (final r in m.missing) TsLine(r.datePay, tsShortName(r.name), r.detrAmount, null, 'missing'),
+    for (final d in m.extra) TsLine(d.date, d.supplier, null, d.amount, 'extra', docId: d.id),
+    for (final r in m.notDed) TsLine(r.datePay, tsShortName(r.name), r.total, null, 'out'),
+    for (final r in otherYear) TsLine(r.date, tsShortName(r.name), r.detrAmount, null, 'year'),
+  ];
+  stableSort<TsLine>(out, (a, b) => a.date.compareTo(b.date));
+  return out;
 }

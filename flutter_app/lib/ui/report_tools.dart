@@ -172,6 +172,12 @@ class TsCheckCard extends StatefulWidget {
 class _TsCheckCardState extends State<TsCheckCard> {
   final results = <({String name, TsList? list, String? err})>[];
 
+  /// File con lo stesso contenuto di uno già aperto: nome di quello.
+  final dupOf = <TsList, String>{};
+
+  /// Spese ritrovate per ogni persona, per capire di chi è davvero l'elenco.
+  final fits = <TsList, Map<String, int>>{};
+
   /// Documenti dell'app da confrontare: rigo E1 della persona nell'anno.
   List<Expense> _appDocs(String cf, int year) =>
       widget.store.expenses.where((e) => e.cf == cf && e.fiscalYear == year && e.category == 'E1').toList();
@@ -179,20 +185,40 @@ class _TsCheckCardState extends State<TsCheckCard> {
   List<TsDoc> _tsDocs(List<Expense> app) =>
       [for (final e in app) TsDoc(e.id, e.date, e.amount, e.admitted, e.refunded, e.supplier, e.supplierVat)];
 
-  /// Il file del Sistema TS non dice di chi è: si propone la persona con più spese che corrispondono.
+  /// Il file del Sistema TS non dice al suo interno di chi è (il nome del file può ingannare): si contano le
+  /// spese ritrovate per ogni persona e, se il nome non ha un codice fiscale, si propone quella con più spese.
   void _guessPerson(TsList s) {
-    if (s.cf.isNotEmpty) return;
     final year = int.tryParse(s.year) ?? widget.year;
     final rows = s.rows.where((e) => e.date.startsWith(s.year)).toList();
+    final n = <String, int>{
+      for (final x in widget.store.people) x.cf: compareTs(rows, _tsDocs(_appDocs(x.cf, year))).pairs.length
+    };
+    fits[s] = n;
+    if (s.cf.isNotEmpty) return;
     var best = 0;
-    for (final x in widget.store.people) {
-      final n = compareTs(rows, _tsDocs(_appDocs(x.cf, year))).pairs.length;
-      if (n > best) {
-        best = n;
-        s.cf = x.cf;
+    for (final en in n.entries) {
+      if (en.value > best) {
+        best = en.value;
+        s.cf = en.key;
         s.cfGuessed = true;
       }
     }
+  }
+
+  /// Persona che corrisponde molto meglio di quella scelta, o null.
+  String? _betterFit(TsList s) {
+    final n = fits[s];
+    if (n == null || s.cf.isEmpty) return null;
+    final mine = n[s.cf] ?? 0;
+    String? best;
+    var bv = 0;
+    for (final en in n.entries) {
+      if (en.key != s.cf && en.value > bv) {
+        bv = en.value;
+        best = en.key;
+      }
+    }
+    return best != null && bv >= 3 && bv >= 2 * mine + 1 ? best : null;
   }
 
   Future<void> _pick() async {
@@ -221,6 +247,17 @@ class _TsCheckCardState extends State<TsCheckCard> {
             : (name: f.name, list: list, err: null));
       } catch (e) {
         out.add((name: f.name, list: null, err: 'Non riesco a leggere questo file ($e).'));
+      }
+    }
+    dupOf.clear();
+    final seen = <String, String>{};
+    for (final r in out) {
+      if (r.list == null) continue;
+      final sig = tsSignature(r.list!);
+      if (seen.containsKey(sig)) {
+        dupOf[r.list!] = seen[sig]!;
+      } else {
+        seen[sig] = r.name;
       }
     }
     setState(() => results
@@ -254,7 +291,13 @@ class _TsCheckCardState extends State<TsCheckCard> {
               icon: const Icon(Icons.fact_check_outlined, size: 18),
               label: const Text('Apri il file')),
           if (results.isNotEmpty)
-            TextButton(onPressed: () => setState(results.clear), child: const Text('Cancella i risultati')),
+            TextButton(
+                onPressed: () => setState(() {
+                      results.clear();
+                      dupOf.clear();
+                      fits.clear();
+                    }),
+                child: const Text('Cancella i risultati')),
         ]),
         for (var i = 0; i < results.length; i++) ...[const SizedBox(height: 10), _result(p, i)],
       ]),
@@ -268,31 +311,37 @@ class _TsCheckCardState extends State<TsCheckCard> {
       return Notice('${r.name}: ${r.err}', bad: true);
     }
     final s = r.list!;
+    final dup = dupOf[s];
+    if (dup != null) {
+      return Notice(
+          '${r.name}: ha esattamente lo stesso contenuto di «$dup», quindi sono le spese di una sola persona. '
+          'Il file del Sistema TS non scrive al suo interno di chi sono le spese e il nome del file può ingannare: '
+          'scarica di nuovo l’elenco dell’altra persona, controllando sul sito che sia selezionata lei.',
+          bad: true);
+    }
     final chooser = DropdownButtonFormField<String>(
       key: ValueKey('${r.name}-${s.cf}'),
       isExpanded: true,
       initialValue: store.people.any((x) => x.cf == s.cf) ? s.cf : null,
       decoration: InputDecoration(
           labelText: 'Di chi è questo elenco?',
-          helperText: s.cfGuessed ? 'Scelta dall’app: è la persona con più spese che corrispondono' : null),
+          helperText: s.cfGuessed
+              ? 'Scelta dall’app: è la persona con più spese che corrispondono'
+              : (s.cf.isNotEmpty && r.name.toUpperCase().contains(s.cf)
+                  ? 'Dal codice fiscale nel nome del file'
+                  : null)),
       items: [for (final x in store.people) DropdownMenuItem(value: x.cf, child: Text(x.label))],
       onChanged: (v) => setState(() {
         s.cf = v ?? '';
         s.cfGuessed = false;
       }),
     );
-    final fromName = s.cf.isNotEmpty && !s.cfGuessed && r.name.toUpperCase().contains(s.cf);
     final head = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (fromName) ...[
-        Text(store.personName(s.cf).isEmpty ? s.cf : store.personName(s.cf),
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-        Text('${s.cf} · ${s.year} · ${r.name}', style: TextStyle(fontFamily: fontMono, fontSize: 11.5, color: p.muted)),
-      ] else ...[
-        Text('${s.year} · ${r.name}', style: TextStyle(fontFamily: fontMono, fontSize: 11.5, color: p.muted)),
-        chooser,
-      ],
+      Text('${s.year} · ${r.name}', style: TextStyle(fontFamily: fontMono, fontSize: 11.5, color: p.muted)),
+      chooser,
     ]);
     if (s.cf.isEmpty) return head;
+    final better = _betterFit(s);
     final year = int.tryParse(s.year) ?? widget.year;
     final app = _appDocs(s.cf, year);
     final d = s.rows.where((e) => e.date.startsWith(s.year)).toList();
@@ -302,38 +351,36 @@ class _TsCheckCardState extends State<TsCheckCard> {
     final h = app.fold<double>(0, (a, e) => a + e.admitted);
     final ref = app.fold<double>(0, (a, e) => a + e.refunded);
     final net = app.fold<double>(0, (a, e) => a + e.net);
-    final ok = m.pairs.where((x) => x.kind == 'ok' || x.kind == 'ins').toList();
-    final diff = m.pairs.where((x) => x.kind == 'diff').toList();
-    Expense? doc(String id) => app.where((e) => e.id == id).firstOrNull;
-    Widget line(String date, String text, double v, {String? sub}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 86, child: Text(isoToIt(date), style: TextStyle(fontFamily: fontMono, fontSize: 12.5))),
-            Expanded(
-              child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: text),
-                    if (sub != null) TextSpan(text: ' · $sub', style: TextStyle(color: p.muted)),
-                  ]),
-                  style: const TextStyle(fontSize: 13)),
-            ),
-            Text(euro(v), style: TextStyle(fontFamily: fontMono, fontSize: 12.5)),
-          ]),
-        );
-    Widget group(String title, int n, List<Widget> children, {bool warn = false, bool open = false}) => n == 0
-        ? const SizedBox.shrink()
-        : Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              initiallyExpanded: open,
-              title: Text('$title ($n)',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: warn ? p.accent : p.ink)),
-              children: children,
-            ),
-          );
+    final lines = tsTable(m, other);
+    final count = <String, int>{};
+    for (final l in lines) {
+      count[l.status] = (count[l.status] ?? 0) + 1;
+    }
+    Color col(String st) => switch (st) {
+          'ok' || 'ins' => p.primary,
+          'diff' || 'extra' => p.accent,
+          'missing' => p.bad,
+          _ => p.muted,
+        };
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       head,
+      if (better != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Notice(
+                'Attenzione: le spese di questo file corrispondono molto di più a ${store.personName(better)} '
+                '(${fits[s]![better]} ritrovate) che a ${store.personName(s.cf)} (${fits[s]![s.cf] ?? 0}). '
+                'Forse hai scaricato l’elenco della persona sbagliata.',
+                bad: true),
+            TextButton(
+                onPressed: () => setState(() {
+                      s.cf = better;
+                      s.cfGuessed = false;
+                    }),
+                child: Text('Confronta con ${store.personName(better)}')),
+          ]),
+        ),
       const SizedBox(height: 6),
       SumLine('Spese detraibili nel precompilato', g),
       SumLine('Nell’app, prima dei rimborsi (rigo E1)', h),
@@ -342,42 +389,95 @@ class _TsCheckCardState extends State<TsCheckCard> {
         SumLine('Rimborsi già sottratti nell’app', ref),
         SumLine('Importo ammesso nell’app', net),
       ],
-      Text('${m.pairs.length} di ${d.length - m.notDed.length} spese del precompilato ritrovate',
-          style: const TextStyle(fontWeight: FontWeight.w600)),
-      group('Nel precompilato, mancano nell’app', m.missing.length,
-          [for (final e in m.missing) line(e.datePay, tsShortName(e.name), e.detrAmount, sub: e.types)],
-          warn: true, open: true),
-      group(
-          'Importo diverso',
-          diff.length,
-          [
-            for (final e in diff)
-              line(e.d.date, tsShortName(e.r.name), e.d.amount, sub: 'nel precompilato ${euro(e.r.detrAmount)}')
-          ],
-          warn: true,
-          open: true),
-      group(
-          'Nell’app ma non nel precompilato',
-          m.extra.length,
-          [
-            for (final e in m.extra)
-              line(e.date, doc(e.id)?.supplier.isNotEmpty == true ? doc(e.id)!.supplier : 'Documento', e.amount,
-                  sub: doc(e.id)?.summary.isNotEmpty == true ? doc(e.id)!.summary : null),
-          ],
-          open: true),
-      group('Corrispondono', ok.length, [
-        for (final e in ok) line(e.d.date, e.d.supplier.isEmpty ? 'Documento' : e.d.supplier, e.d.amount),
+      const SizedBox(height: 8),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final st in tsStatusLabels.keys)
+          if ((count[st] ?? 0) > 0)
+            Tag('${tsStatusLabels[st]}: ${count[st]}',
+                kind: switch (st) {
+                  'ok' || 'ins' => TagKind.cat,
+                  'diff' || 'extra' => TagKind.warn,
+                  'missing' => TagKind.none,
+                  _ => TagKind.person,
+                }),
       ]),
-      group('Emessi in un altro anno (non controllati)', other.length, [
-        for (final e in other) line(e.date, tsShortName(e.name), e.detrAmount, sub: 'pagato il ${isoToIt(e.datePay)}'),
-      ]),
-      group('Nel file ma fuori dal rigo E1 (non detraibili o veterinarie)', m.notDed.length,
-          [for (final e in m.notDed) line(e.datePay, tsShortName(e.name), e.total)]),
-      if (m.missing.isEmpty && diff.isEmpty && m.extra.isEmpty)
+      const SizedBox(height: 8),
+      _TsTable(lines: lines, color: col),
+      if ((count['missing'] ?? 0) + (count['diff'] ?? 0) + (count['extra'] ?? 0) == 0)
         const Padding(
           padding: EdgeInsets.only(top: 6),
           child: Text('Tutto corrisponde: nessuna spesa mancante e nessuna in più.'),
         ),
     ]);
+  }
+}
+
+/// Tabella del controllo: una riga per documento, con importo nel precompilato, nell'app ed esito.
+class _TsTable extends StatelessWidget {
+  final List<TsLine> lines;
+  final Color Function(String) color;
+  const _TsTable({required this.lines, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final mono = TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.ink);
+    final small = TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600);
+    String eur(double? v) => v == null ? '—' : euro(v);
+    return LayoutBuilder(builder: (context, c) {
+      final wide = c.maxWidth >= 620;
+      Widget status(TsLine l) => Text(tsStatusLabels[l.status]!,
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color(l.status)));
+      final rows = <Widget>[
+        if (wide)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              SizedBox(width: 88, child: Text('DATA', style: small)),
+              Expanded(child: Text('FORNITORE', style: small)),
+              SizedBox(width: 96, child: Text('PRECOMPILATO', style: small, textAlign: TextAlign.right)),
+              SizedBox(width: 86, child: Text('APP', style: small, textAlign: TextAlign.right)),
+              const SizedBox(width: 14),
+              SizedBox(width: 170, child: Text('ESITO', style: small)),
+            ]),
+          ),
+        for (final l in lines)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: p.line)),
+              color: l.status == 'missing' ? p.bad.withValues(alpha: 0.06) : null,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              child: wide
+                  ? Row(children: [
+                      SizedBox(width: 88, child: Text(isoToIt(l.date), style: mono)),
+                      Expanded(
+                          child: Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
+                              style: const TextStyle(fontSize: 13))),
+                      SizedBox(width: 96, child: Text(eur(l.ts), style: mono, textAlign: TextAlign.right)),
+                      SizedBox(width: 86, child: Text(eur(l.app), style: mono, textAlign: TextAlign.right)),
+                      const SizedBox(width: 14),
+                      SizedBox(width: 170, child: status(l)),
+                    ])
+                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        SizedBox(width: 84, child: Text(isoToIt(l.date), style: mono)),
+                        Expanded(
+                            child: Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
+                                style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+                      ]),
+                      const SizedBox(height: 2),
+                      Row(children: [
+                        const SizedBox(width: 84),
+                        Expanded(child: status(l)),
+                        Text('prec. ${eur(l.ts)} · app ${eur(l.app)}', style: mono.copyWith(fontSize: 11.5)),
+                      ]),
+                    ]),
+            ),
+          ),
+      ];
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+    });
   }
 }
