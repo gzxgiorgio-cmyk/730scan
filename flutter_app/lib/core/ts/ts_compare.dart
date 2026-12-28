@@ -331,14 +331,15 @@ const tsStatusLabels = {
 const tsStatusSymbols = {
   'ok': '✓',
   'diff': '≠',
-  'missing': '✗',
+  'missing': '×',
   'extra': '+',
   'out': '–',
-  'year': '○',
+  'year': '→',
 };
 
 /// Simboli della colonna «Detraibile» del precompilato.
-const tsDetrSymbols = {'SI': '✓', 'PARZ': '◐', 'NO': '✗'};
+// solo simboli presenti nei caratteri dell'app (✓ × ½): altri apparirebbero come quadratini
+const tsDetrSymbols = {'SI': '✓', 'PARZ': '½', 'NO': '×'};
 const tsDetrLabels = {'SI': 'Detraibile', 'PARZ': 'Detraibile in parte', 'NO': 'Non detraibile'};
 
 String tsFlag(TsRow r) {

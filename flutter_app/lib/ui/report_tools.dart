@@ -429,7 +429,12 @@ class TsTable extends StatelessWidget {
             width: 28,
             child: Text(tsStatusSymbols[l.status]!,
                 semanticsLabel: tsStatusLabels[l.status],
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color(l.status), height: 1.1)),
+                style: TextStyle(
+                    fontFamily: 'Plex',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: color(l.status),
+                    height: 1.1)),
           ),
         );
     Widget flag(TsLine l) => l.flag.isEmpty
@@ -439,6 +444,7 @@ class TsTable extends StatelessWidget {
             child: Text(tsDetrSymbols[l.flag]!,
                 semanticsLabel: tsDetrLabels[l.flag],
                 style: TextStyle(
+                    fontFamily: 'Plex',
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
                     color: l.flag == 'SI' ? p.primary : (l.flag == 'NO' ? p.bad : p.accent))),
