@@ -393,7 +393,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final st in tsStatusLabels.keys)
           if ((count[st] ?? 0) > 0)
-            Tag('${tsStatusLabels[st]}: ${count[st]}',
+            Tag('${tsStatusSymbols[st]}  ${tsStatusLabels[st]}: ${count[st]}',
                 kind: switch (st) {
                   'ok' || 'ins' => TagKind.cat,
                   'diff' || 'extra' => TagKind.warn,
@@ -424,21 +424,27 @@ class _TsTable extends StatelessWidget {
     final mono = TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.ink);
     final small = TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600);
     String eur(double? v) => v == null ? '—' : euro(v);
+    Widget sym(TsLine l) => Tooltip(
+          message: tsStatusLabels[l.status]!,
+          child: SizedBox(
+            width: 30,
+            child: Text(tsStatusSymbols[l.status]!,
+                semanticsLabel: tsStatusLabels[l.status],
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color(l.status), height: 1.1)),
+          ),
+        );
     return LayoutBuilder(builder: (context, c) {
-      final wide = c.maxWidth >= 620;
-      Widget status(TsLine l) => Text(tsStatusLabels[l.status]!,
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color(l.status)));
-      final rows = <Widget>[
+      final wide = c.maxWidth >= 560;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (wide)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(children: [
+              const SizedBox(width: 30),
               SizedBox(width: 88, child: Text('DATA', style: small)),
               Expanded(child: Text('FORNITORE', style: small)),
-              SizedBox(width: 96, child: Text('PRECOMPILATO', style: small, textAlign: TextAlign.right)),
-              SizedBox(width: 86, child: Text('APP', style: small, textAlign: TextAlign.right)),
-              const SizedBox(width: 14),
-              SizedBox(width: 170, child: Text('ESITO', style: small)),
+              SizedBox(width: 100, child: Text('PRECOMPILATO', style: small, textAlign: TextAlign.right)),
+              SizedBox(width: 90, child: Text('APP', style: small, textAlign: TextAlign.right)),
             ]),
           ),
         for (final l in lines)
@@ -451,33 +457,33 @@ class _TsTable extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
               child: wide
                   ? Row(children: [
+                      sym(l),
                       SizedBox(width: 88, child: Text(isoToIt(l.date), style: mono)),
                       Expanded(
                           child: Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
-                              style: const TextStyle(fontSize: 13))),
-                      SizedBox(width: 96, child: Text(eur(l.ts), style: mono, textAlign: TextAlign.right)),
-                      SizedBox(width: 86, child: Text(eur(l.app), style: mono, textAlign: TextAlign.right)),
-                      const SizedBox(width: 14),
-                      SizedBox(width: 170, child: status(l)),
+                              style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+                      SizedBox(width: 100, child: Text(eur(l.ts), style: mono, textAlign: TextAlign.right)),
+                      SizedBox(width: 90, child: Text(eur(l.app), style: mono, textAlign: TextAlign.right)),
                     ])
-                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        SizedBox(width: 84, child: Text(isoToIt(l.date), style: mono)),
-                        Expanded(
-                            child: Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
-                                style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
-                      ]),
-                      const SizedBox(height: 2),
-                      Row(children: [
-                        const SizedBox(width: 84),
-                        Expanded(child: status(l)),
-                        Text('prec. ${eur(l.ts)} · app ${eur(l.app)}', style: mono.copyWith(fontSize: 11.5)),
-                      ]),
+                  : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      sym(l),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            SizedBox(width: 82, child: Text(isoToIt(l.date), style: mono)),
+                            Expanded(
+                                child: Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
+                                    style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+                          ]),
+                          const SizedBox(height: 2),
+                          Text('precompilato ${eur(l.ts)}   ·   app ${eur(l.app)}',
+                              style: mono.copyWith(fontSize: 11.5, color: p.muted)),
+                        ]),
+                      ),
                     ]),
             ),
           ),
-      ];
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+      ]);
     });
   }
 }

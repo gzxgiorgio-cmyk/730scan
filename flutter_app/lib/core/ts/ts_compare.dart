@@ -315,6 +315,17 @@ const tsStatusLabels = {
   'year': 'Altro anno',
 };
 
+/// Simbolo di ogni esito, per leggere la tabella a colpo d'occhio (la legenda usa [tsStatusLabels]).
+const tsStatusSymbols = {
+  'ok': '✓',
+  'ins': '✓R',
+  'diff': '≠',
+  'missing': '✗',
+  'extra': '+',
+  'out': '–',
+  'year': '○',
+};
+
 /// Tutte le righe del confronto in ordine di data.
 List<TsLine> tsTable(TsResult m, List<TsRow> otherYear) {
   final out = <TsLine>[
