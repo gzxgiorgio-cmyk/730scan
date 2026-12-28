@@ -347,9 +347,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
     final d = s.rows.where((e) => e.date.startsWith(s.year)).toList();
     final other = s.rows.where((e) => !e.date.startsWith(s.year)).toList();
     final m = compareTs(d, _tsDocs(app));
-    final g = d.fold<double>(0, (a, e) => a + e.detrAmount);
-    final h = app.fold<double>(0, (a, e) => a + e.admitted);
-    final ref = app.fold<double>(0, (a, e) => a + e.refunded);
+    final g = d.fold<double>(0, (a, e) => a + e.netDetr);
     final net = app.fold<double>(0, (a, e) => a + e.net);
     final lines = tsTable(m, other);
     final count = <String, int>{};
@@ -357,7 +355,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
       count[l.status] = (count[l.status] ?? 0) + 1;
     }
     Color col(String st) => switch (st) {
-          'ok' || 'ins' => p.primary,
+          'ok' => p.primary,
           'diff' || 'extra' => p.accent,
           'missing' => p.bad,
           _ => p.muted,
@@ -382,20 +380,18 @@ class _TsCheckCardState extends State<TsCheckCard> {
           ]),
         ),
       const SizedBox(height: 6),
-      SumLine('Spese detraibili nel precompilato', g),
-      SumLine('Nell’app, prima dei rimborsi (rigo E1)', h),
-      SumLine('Differenza', h - g, color: (h - g).abs() > 0.5 ? p.accent : null),
-      if (ref > 0) ...[
-        SumLine('Rimborsi già sottratti nell’app', ref),
-        SumLine('Importo ammesso nell’app', net),
-      ],
+      SumLine('Detraibile nel precompilato', g),
+      SumLine('Detraibile nell’app (importo ammesso, rigo E1)', net),
+      SumLine('Differenza', net - g, color: (net - g).abs() > 0.5 ? p.accent : null),
+      Text('Importi detraibili al netto dei rimborsi. Colonna «Detr.»: quello che dice il precompilato.',
+          style: TextStyle(fontSize: 12, color: p.muted)),
       const SizedBox(height: 8),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final st in tsStatusLabels.keys)
           if ((count[st] ?? 0) > 0)
             Tag('${tsStatusSymbols[st]}  ${tsStatusLabels[st]}: ${count[st]}',
                 kind: switch (st) {
-                  'ok' || 'ins' => TagKind.cat,
+                  'ok' => TagKind.cat,
                   'diff' || 'extra' => TagKind.warn,
                   'missing' => TagKind.none,
                   _ => TagKind.person,
@@ -433,6 +429,17 @@ class _TsTable extends StatelessWidget {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color(l.status), height: 1.1)),
           ),
         );
+    Widget flag(TsLine l) => l.flag.isEmpty
+        ? Text('—', style: TextStyle(color: p.muted))
+        : Tooltip(
+            message: tsDetrLabels[l.flag]!,
+            child: Text(tsDetrSymbols[l.flag]!,
+                semanticsLabel: tsDetrLabels[l.flag],
+                style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: l.flag == 'SI' ? p.primary : (l.flag == 'NO' ? p.bad : p.accent))),
+          );
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth >= 560;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -443,6 +450,7 @@ class _TsTable extends StatelessWidget {
               const SizedBox(width: 30),
               SizedBox(width: 88, child: Text('DATA', style: small)),
               Expanded(child: Text('FORNITORE', style: small)),
+              SizedBox(width: 48, child: Text('DETR.', style: small, textAlign: TextAlign.center)),
               SizedBox(width: 100, child: Text('PRECOMPILATO', style: small, textAlign: TextAlign.right)),
               SizedBox(width: 90, child: Text('APP', style: small, textAlign: TextAlign.right)),
             ]),
@@ -462,6 +470,7 @@ class _TsTable extends StatelessWidget {
                       Expanded(
                           child: Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
                               style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+                      SizedBox(width: 48, child: Center(child: flag(l))),
                       SizedBox(width: 100, child: Text(eur(l.ts), style: mono, textAlign: TextAlign.right)),
                       SizedBox(width: 90, child: Text(eur(l.app), style: mono, textAlign: TextAlign.right)),
                     ])
@@ -476,8 +485,11 @@ class _TsTable extends StatelessWidget {
                                     style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
                           ]),
                           const SizedBox(height: 2),
-                          Text('precompilato ${eur(l.ts)}   ·   app ${eur(l.app)}',
-                              style: mono.copyWith(fontSize: 11.5, color: p.muted)),
+                          Row(children: [
+                            SizedBox(width: 82, child: Row(children: [Text('detr. ', style: small), flag(l)])),
+                            Text('prec. ${eur(l.ts)}   ·   app ${eur(l.app)}',
+                                style: mono.copyWith(fontSize: 11.5, color: p.muted)),
+                          ]),
                         ]),
                       ),
                     ]),

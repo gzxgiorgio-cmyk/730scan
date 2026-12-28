@@ -37,4 +37,15 @@ void main() {
     expect(t[2].app, isNull);
     expect(t[3].ts, isNull);
   });
+
+  test('si confronta il detraibile: stesso totale ma importo ammesso diverso dà importo diverso', () {
+    final docs = [const TsDoc('a', '2025-03-10', 80, 60, 0, 'Studio Esempio', '12345678903')];
+    final t = tsTable(compareTs(l.rows, docs), const []);
+    final first = t.firstWhere((x) => x.docId == 'a');
+    expect(first.status, 'diff');
+    expect(first.ts, 80);
+    expect(first.app, 60);
+    expect(first.flag, 'SI');
+    expect(t.firstWhere((x) => x.status == 'out').flag, 'SI');
+  });
 }

@@ -15,7 +15,13 @@ class TsRow {
   String detr;
   final List<TsItem> items = [];
   double detrAmount = 0;
+
+  /// Rimborso indicato nel file (assicurazione, fondo): la parte detraibile vera è [netDetr].
+  double refund = 0;
   String types = '';
+
+  /// Detraibile al netto dei rimborsi: è il dato che si confronta con l'importo ammesso nell'app.
+  double get netDetr => detrAmount - refund > 0 ? round2(detrAmount - refund) : 0;
   TsRow(this.date, this.datePay, this.numero, this.tipoSogg, this.name, this.vat, this.total, this.detr);
 }
 
@@ -103,6 +109,10 @@ TsList? parseTsCsv(String text, String fileName) {
         num(at(t, 9)),
         clean(at(t, 10)),
       );
+      if (RegExp(r'^SI$', caseSensitive: false).hasMatch(clean(at(t, 12)))) {
+        final rb = num(at(t, 14));
+        if (!rb.isNaN && rb > 0) cur.refund = rb;
+      }
       rows.add(cur);
     } else if (cur != null && at(t, 6).isNotEmpty) {
       final v = num(at(t, 7));
@@ -298,16 +308,18 @@ class TsLine {
   final String date, supplier;
   final double? ts, app;
 
-  /// ok, ins (corrisponde, con rimborso o importo ammesso ridotto), diff, missing (manca nell'app),
-  /// extra (solo nell'app), out (fuori dal rigo E1: non detraibile o veterinaria), year (altro anno)
+  /// ok (detraibile uguale), diff, missing (manca nell'app), extra (solo nell'app),
+  /// out (fuori dal rigo E1: non detraibile o veterinaria), year (altro anno)
   final String status;
+
+  /// Colonna «Detraibile» del precompilato: SI, PARZ, NO, o vuoto per i documenti solo nell'app.
+  final String flag;
   final String? docId;
-  const TsLine(this.date, this.supplier, this.ts, this.app, this.status, {this.docId});
+  const TsLine(this.date, this.supplier, this.ts, this.app, this.status, {this.flag = '', this.docId});
 }
 
 const tsStatusLabels = {
   'ok': 'Corrisponde',
-  'ins': 'Corrisponde (con rimborso)',
   'diff': 'Importo diverso',
   'missing': 'Manca nell\u2019app',
   'extra': 'Manca nel precompilato',
@@ -318,7 +330,6 @@ const tsStatusLabels = {
 /// Simbolo di ogni esito, per leggere la tabella a colpo d'occhio (la legenda usa [tsStatusLabels]).
 const tsStatusSymbols = {
   'ok': '✓',
-  'ins': '✓R',
   'diff': '≠',
   'missing': '✗',
   'extra': '+',
@@ -326,17 +337,32 @@ const tsStatusSymbols = {
   'year': '○',
 };
 
-/// Tutte le righe del confronto in ordine di data.
+/// Simboli della colonna «Detraibile» del precompilato.
+const tsDetrSymbols = {'SI': '✓', 'PARZ': '◐', 'NO': '✗'};
+const tsDetrLabels = {'SI': 'Detraibile', 'PARZ': 'Detraibile in parte', 'NO': 'Non detraibile'};
+
+String tsFlag(TsRow r) {
+  final d = r.detr.trim().toUpperCase();
+  if (d.startsWith('PARZ')) return 'PARZ';
+  if (d.startsWith('NO')) return 'NO';
+  return d.startsWith('SI') ? 'SI' : (r.detrAmount > 0 ? 'SI' : 'NO');
+}
+
+/// Importo ammesso nell'app al netto dei rimborsi.
+double tsDocNet(TsDoc d) => d.deductible - d.refund > 0 ? round2(d.deductible - d.refund) : 0;
+
+/// Tutte le righe del confronto in ordine di data. Gli importi sono quelli detraibili, al netto dei rimborsi:
+/// nel precompilato la parte detraibile, nell'app l'importo ammesso. Corrisponde solo se coincidono.
 List<TsLine> tsTable(TsResult m, List<TsRow> otherYear) {
   final out = <TsLine>[
     for (final x in m.pairs)
-      TsLine(
-          x.d.date, x.d.supplier.isNotEmpty ? x.d.supplier : tsShortName(x.r.name), x.r.detrAmount, x.d.amount, x.kind,
-          docId: x.d.id),
-    for (final r in m.missing) TsLine(r.datePay, tsShortName(r.name), r.detrAmount, null, 'missing'),
-    for (final d in m.extra) TsLine(d.date, d.supplier, null, d.amount, 'extra', docId: d.id),
-    for (final r in m.notDed) TsLine(r.datePay, tsShortName(r.name), r.total, null, 'out'),
-    for (final r in otherYear) TsLine(r.date, tsShortName(r.name), r.detrAmount, null, 'year'),
+      TsLine(x.d.date, x.d.supplier.isNotEmpty ? x.d.supplier : tsShortName(x.r.name), x.r.netDetr, tsDocNet(x.d),
+          (x.r.netDetr - tsDocNet(x.d)).abs() < 0.015 ? 'ok' : 'diff',
+          flag: tsFlag(x.r), docId: x.d.id),
+    for (final r in m.missing) TsLine(r.datePay, tsShortName(r.name), r.netDetr, null, 'missing', flag: tsFlag(r)),
+    for (final d in m.extra) TsLine(d.date, d.supplier, null, tsDocNet(d), 'extra', docId: d.id),
+    for (final r in m.notDed) TsLine(r.datePay, tsShortName(r.name), r.netDetr, null, 'out', flag: tsFlag(r)),
+    for (final r in otherYear) TsLine(r.date, tsShortName(r.name), r.netDetr, null, 'year', flag: tsFlag(r)),
   ];
   stableSort<TsLine>(out, (a, b) => a.date.compareTo(b.date));
   return out;
