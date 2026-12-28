@@ -10,10 +10,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scan730/core/parse/analyze.dart';
 import 'package:scan730/core/parse/receipt_parser.dart';
+import 'package:scan730/core/ts/ts_compare.dart';
 import 'package:scan730/data/models.dart';
 import 'package:scan730/data/calc.dart';
 import 'package:scan730/data/store.dart';
 import 'package:scan730/ui/app_shell.dart';
+import 'package:scan730/ui/report_tools.dart';
 import 'package:scan730/ui/theme.dart';
 import 'package:scan730/ui/verify_panel.dart';
 
@@ -167,6 +169,37 @@ void main() {
     await store.markBackup();
   });
 
+  // Tabella del controllo con il precompilato, con importi grandi: nulla deve uscire dallo schermo,
+  // anche con il carattere ingrandito dal telefono.
+  Widget tsTable(double scale) => Scaffold(
+        body: MediaQuery.withClampedTextScaling(
+          minScaleFactor: scale,
+          maxScaleFactor: scale,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: TsTable(
+                  color: (s) => s == 'missing' ? Colors.red : (s == 'ok' ? Colors.teal : Colors.orange),
+                  lines: const [
+                    TsLine('2025-01-11', 'Farmacia Esempio', 12, 12, 'ok', flag: 'SI'),
+                    TsLine('2025-01-18', 'Studio Medico Esempio con un nome molto lungo', 1234.56, 1200, 'diff',
+                        flag: 'PARZ'),
+                    TsLine('2025-03-12', 'Centro Diagnostico Esempio', 12345.67, null, 'missing', flag: 'SI'),
+                    TsLine('2025-06-01', 'Ottica Esempio', null, 450, 'extra'),
+                    TsLine('2025-07-02', 'Veterinario Esempio', 0, null, 'out', flag: 'NO'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+  testWidgets('telefono: tabella del controllo precompilato',
+      (t) => _shot(t, 'telefono_9f_controllo_ts', _app(tsTable(1)), const Size(360, 640), 2));
+  testWidgets('telefono: tabella del controllo, carattere grande',
+      (t) => _shot(t, 'telefono_9g_controllo_ts_grande', _app(tsTable(1.3)), const Size(360, 640), 2));
   testWidgets('telefono: primo avvio', (t) async {
     final fresh = Store.memory();
     await _shot(t, 'telefono_0_primo_avvio', _app(AppShell(store: fresh)), phone, 2);
@@ -318,8 +351,8 @@ void main() {
           act: () => t.tap(find.text('Altro'))));
   testWidgets(
       'registro, telefono: documenti, tema scuro',
-      (t) => _shot(t, 'registro_telefono_7_scuro', _app(AppShell(store: store), b: Brightness.dark, style: reg),
-          phone, 2));
+      (t) => _shot(
+          t, 'registro_telefono_7_scuro', _app(AppShell(store: store), b: Brightness.dark, style: reg), phone, 2));
   testWidgets(
       'registro, PC: documenti con verifica',
       (t) => _shot(t, 'registro_pc_1_documenti', _app(AppShell(store: store), style: reg), pc, 1,

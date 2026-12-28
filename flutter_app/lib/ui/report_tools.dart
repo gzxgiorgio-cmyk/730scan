@@ -398,7 +398,7 @@ class _TsCheckCardState extends State<TsCheckCard> {
                 }),
       ]),
       const SizedBox(height: 8),
-      _TsTable(lines: lines, color: col),
+      TsTable(lines: lines, color: col),
       if ((count['missing'] ?? 0) + (count['diff'] ?? 0) + (count['extra'] ?? 0) == 0)
         const Padding(
           padding: EdgeInsets.only(top: 6),
@@ -409,10 +409,10 @@ class _TsCheckCardState extends State<TsCheckCard> {
 }
 
 /// Tabella del controllo: una riga per documento, con importo nel precompilato, nell'app ed esito.
-class _TsTable extends StatelessWidget {
+class TsTable extends StatelessWidget {
   final List<TsLine> lines;
   final Color Function(String) color;
-  const _TsTable({required this.lines, required this.color});
+  const TsTable({super.key, required this.lines, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -420,10 +420,13 @@ class _TsTable extends StatelessWidget {
     final mono = TextStyle(fontFamily: fontMono, fontSize: 12.5, color: p.ink);
     final small = TextStyle(fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600);
     String eur(double? v) => v == null ? '—' : euro(v);
+    // un importo non deve mai uscire dallo schermo: se lo spazio non basta si rimpicciolisce
+    Widget fit(Widget w, {Alignment a = Alignment.centerRight}) =>
+        FittedBox(fit: BoxFit.scaleDown, alignment: a, child: w);
     Widget sym(TsLine l) => Tooltip(
           message: tsStatusLabels[l.status]!,
           child: SizedBox(
-            width: 30,
+            width: 28,
             child: Text(tsStatusSymbols[l.status]!,
                 semanticsLabel: tsStatusLabels[l.status],
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color(l.status), height: 1.1)),
@@ -440,19 +443,27 @@ class _TsTable extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: l.flag == 'SI' ? p.primary : (l.flag == 'NO' ? p.bad : p.accent))),
           );
+    Widget amount(String label, double? v) => fit(
+        Text.rich(TextSpan(children: [
+          TextSpan(text: '$label ', style: small),
+          TextSpan(text: eur(v), style: mono.copyWith(fontSize: 12)),
+        ])),
+        a: Alignment.centerLeft);
+    Widget supplier(TsLine l) => Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
+        style: const TextStyle(fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis);
     return LayoutBuilder(builder: (context, c) {
-      final wide = c.maxWidth >= 560;
+      final wide = c.maxWidth >= 600;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (wide)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(children: [
-              const SizedBox(width: 30),
-              SizedBox(width: 88, child: Text('DATA', style: small)),
+              const SizedBox(width: 28),
+              SizedBox(width: 92, child: Text('DATA', style: small)),
               Expanded(child: Text('FORNITORE', style: small)),
               SizedBox(width: 48, child: Text('DETR.', style: small, textAlign: TextAlign.center)),
-              SizedBox(width: 100, child: Text('PRECOMPILATO', style: small, textAlign: TextAlign.right)),
-              SizedBox(width: 90, child: Text('APP', style: small, textAlign: TextAlign.right)),
+              SizedBox(width: 104, child: fit(Text('PRECOMPILATO', style: small))),
+              SizedBox(width: 96, child: fit(Text('APP', style: small))),
             ]),
           ),
         for (final l in lines)
@@ -466,29 +477,29 @@ class _TsTable extends StatelessWidget {
               child: wide
                   ? Row(children: [
                       sym(l),
-                      SizedBox(width: 88, child: Text(isoToIt(l.date), style: mono)),
-                      Expanded(
-                          child: Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
-                              style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+                      SizedBox(width: 92, child: fit(Text(isoToIt(l.date), style: mono), a: Alignment.centerLeft)),
+                      Expanded(child: supplier(l)),
                       SizedBox(width: 48, child: Center(child: flag(l))),
-                      SizedBox(width: 100, child: Text(eur(l.ts), style: mono, textAlign: TextAlign.right)),
-                      SizedBox(width: 90, child: Text(eur(l.app), style: mono, textAlign: TextAlign.right)),
+                      SizedBox(width: 104, child: fit(Text(eur(l.ts), style: mono))),
+                      SizedBox(width: 96, child: fit(Text(eur(l.app), style: mono))),
                     ])
                   : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       sym(l),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
-                            SizedBox(width: 82, child: Text(isoToIt(l.date), style: mono)),
-                            Expanded(
-                                child: Text(l.supplier.isEmpty ? 'Documento' : l.supplier,
-                                    style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+                            Text(isoToIt(l.date), style: mono),
+                            const SizedBox(width: 8),
+                            Expanded(child: supplier(l)),
                           ]),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Row(children: [
-                            SizedBox(width: 82, child: Row(children: [Text('detr. ', style: small), flag(l)])),
-                            Text('prec. ${eur(l.ts)}   ·   app ${eur(l.app)}',
-                                style: mono.copyWith(fontSize: 11.5, color: p.muted)),
+                            Expanded(flex: 5, child: amount('prec.', l.ts)),
+                            const SizedBox(width: 6),
+                            Expanded(flex: 5, child: amount('app', l.app)),
+                            const SizedBox(width: 6),
+                            Text('detr. ', style: small),
+                            flag(l),
                           ]),
                         ]),
                       ),
