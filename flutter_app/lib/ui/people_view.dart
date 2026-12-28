@@ -66,78 +66,117 @@ class _PeopleViewState extends State<PeopleView> {
         text: b0 == null ? '' : '${b0.d.toString().padLeft(2, '0')}/${b0.m.toString().padLeft(2, '0')}/${b0.y}');
     final res = await showDialog<String>(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: CfText(x.cf, style: const TextStyle(fontSize: 18)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextField(controller: n, decoration: const InputDecoration(labelText: 'Nome')),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: relLabels.containsKey(rel) ? rel : '',
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Ruolo nella dichiarazione'),
-                items: [for (final r in relLabels.entries) DropdownMenuItem(value: r.key, child: Text(r.value))],
-                onChanged: (v) => set(() => rel = v ?? ''),
+      builder: (c) => StatefulBuilder(builder: (c, set) {
+        final p = c.pal;
+        // intestazione chiara sopra ogni campo, come nel resto dell'app; spiegazioni intere sotto
+        Widget help(String t) => Padding(
+            padding: const EdgeInsets.only(top: 5), child: Text(t, style: TextStyle(fontSize: 12.5, color: p.muted)));
+        Widget gap() => const SizedBox(height: 14);
+        Widget swTitle(String t) =>
+            Text(t, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: p.ink));
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('SCHEDA PERSONA',
+                      style:
+                          TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: p.primary)),
+                  const SizedBox(height: 2),
+                  Text(x.name.isNotEmpty ? x.name : 'Senza nome',
+                      style: TextStyle(fontFamily: fontHead, fontSize: 21, fontWeight: FontWeight.w600, color: p.ink)),
+                  CfText(x.cf, style: TextStyle(fontSize: 14, color: p.muted)),
+                ]),
               ),
-              if (rel == 'fig' || rel == 'con' || rel == 'alt')
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: dis,
-                  title: const Text('Disabilità accertata (art. 3 L. 104/92)', style: TextStyle(fontSize: 14)),
-                  onChanged: (v) => set(() => dis = v),
+              Divider(height: 18, color: p.line),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const FieldLabel('Nome'),
+                    TextField(controller: n, decoration: const InputDecoration(hintText: 'Come vuoi chiamarla')),
+                    gap(),
+                    const FieldLabel('Ruolo nella dichiarazione'),
+                    DropdownButtonFormField<String>(
+                      initialValue: relLabels.containsKey(rel) ? rel : '',
+                      isExpanded: true,
+                      items: [for (final r in relLabels.entries) DropdownMenuItem(value: r.key, child: Text(r.value))],
+                      onChanged: (v) => set(() => rel = v ?? ''),
+                    ),
+                    if (rel == 'fig' || rel == 'con' || rel == 'alt') ...[
+                      gap(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: dis,
+                        title: swTitle('Disabilità accertata (art. 3 L. 104/92)'),
+                        onChanged: (v) => set(() => dis = v),
+                      ),
+                    ],
+                    if (rel == 'fig') ...[
+                      gap(),
+                      const FieldLabel('Ripartizione della detrazione'),
+                      PickChips<int>(
+                        items: const [(100, '100% a carico del dichiarante'), (50, '50% con l’altro genitore')],
+                        selected: quota,
+                        onPick: (v) => set(() => quota = v),
+                      ),
+                    ],
+                    if (rel == 'alt') ...[
+                      gap(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: conv,
+                        title: swTitle('Convive con il dichiarante'),
+                        subtitle: Text('Dal 2025 genitori e nonni sono a carico solo se conviventi',
+                            style: TextStyle(fontSize: 12.5, color: p.muted)),
+                        onChanged: (v) => set(() => conv = v),
+                      ),
+                    ],
+                    if (rel == 'con' || rel == 'fig' || rel == 'alt') ...[
+                      gap(),
+                      FieldLabel('Reddito $year in euro (facoltativo)'),
+                      TextField(
+                        controller: income,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: TextStyle(fontFamily: fontMono),
+                        decoration: const InputDecoration(hintText: '0'),
+                      ),
+                      help('A carico solo fino a 2.840,51 € di reddito (4.000 € per i figli fino a 24 anni).'),
+                    ],
+                    gap(),
+                    const FieldLabel('Data di nascita'),
+                    TextField(
+                      controller: birth,
+                      keyboardType: TextInputType.datetime,
+                      style: TextStyle(fontFamily: fontMono),
+                      decoration: const InputDecoration(hintText: 'gg/mm/aaaa'),
+                    ),
+                    help('Ricavata dal codice fiscale: correggila solo se serve.'),
+                  ]),
                 ),
-              if (rel == 'fig') ...[
-                const FieldLabel('Ripartizione della detrazione'),
-                PickChips<int>(
-                  items: const [(100, '100% a carico del dichiarante'), (50, '50% con l’altro genitore')],
-                  selected: quota,
-                  onPick: (v) => set(() => quota = v),
-                ),
-              ],
-              if (rel == 'alt')
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: conv,
-                  title: const Text('Convive con il dichiarante', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Dal 2025 genitori e nonni sono a carico solo se conviventi',
-                      style: TextStyle(fontSize: 12)),
-                  onChanged: (v) => set(() => conv = v),
-                ),
-              if (rel == 'con' || rel == 'fig' || rel == 'alt') ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: income,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: TextStyle(fontFamily: fontMono),
-                  decoration: InputDecoration(
-                    labelText: 'Reddito $year in euro (facoltativo)',
-                    helperText: 'A carico solo fino a 2.840,51 € (4.000 € per i figli fino a 24 anni)',
-                    helperMaxLines: 2,
+              ),
+              Divider(height: 1, color: p.line),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 16, 12),
+                child: Row(children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(c, 'remove'),
+                    style: TextButton.styleFrom(foregroundColor: p.bad),
+                    child: const Text('Togli'),
                   ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              TextField(
-                controller: birth,
-                keyboardType: TextInputType.datetime,
-                style: TextStyle(fontFamily: fontMono),
-                decoration: const InputDecoration(
-                    labelText: 'Data di nascita', helperText: 'Ricavata dal codice fiscale: correggi se serve'),
+                  const Spacer(),
+                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annulla')),
+                  const SizedBox(width: 8),
+                  FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: const Text('Salva')),
+                ]),
               ),
             ]),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, 'remove'),
-              style: TextButton.styleFrom(foregroundColor: context.pal.bad),
-              child: const Text('Togli'),
-            ),
-            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Annulla')),
-            FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: const Text('Salva')),
-          ],
-        ),
-      ),
+        );
+      }),
     );
     if (res == 'save') {
       // la data si salva solo se è diversa da quella del codice fiscale
