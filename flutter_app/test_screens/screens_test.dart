@@ -157,6 +157,10 @@ void main() {
     await store.saveProfile(CalcProfile('2026', {
       ...calcDefaults,
       's-income': '32000',
+      // due righi del quadro C: lavoro a tempo determinato e pensione, ognuno con i suoi giorni
+      's-crows': '[{"t":"2","d":true,"r":"24000"},{"t":"1","d":false,"r":"8000"}]',
+      's-days': '200',
+      's-days-p': '165',
       's-rit': '5400',
       's-altri': '2500',
       's-rit-d': '500',

@@ -1,5 +1,7 @@
 // Calcolo del 730 dai dati dell'archivio: profilo dell'anno (redditi, aliquote, rate), famiglia dalla scheda
 // Persone, spese dei documenti. Stessi campi e stesso salvataggio della web app (anche nei backup).
+import 'dart:convert';
+
 import '../core/calc/sim730.dart';
 import '../core/parse/js_compat.dart';
 import '../core/parse/rules.g.dart' show CAT_META;
@@ -10,7 +12,7 @@ const calcFields = [
   's-rate', 's-reg', 's-round', 's-terr', 's-altri', 's-fabm', 's-faba',
   's-areg', 's-acom', 's-rit', 's-rit-d', 's-acc', //
   's-atr', 's-atr-r', 's-atr-c', 's-income', 's-kind', 's-days', 's-det',
-  's-main',
+  's-main', 's-crows', 's-days-p',
 ];
 
 /// Campi che si ripetono ogni anno: passano in automatico all'anno dopo (da controllare).
@@ -34,7 +36,82 @@ const calcDefaults = <String, Object?>{
   's-areg': '', 's-acom': '', 's-rit': '', 's-rit-d': '', 's-acc': '', 's-atr': '',
   's-atr-r': '', 's-atr-c': '', 's-income': '',
   's-kind': 'dipendente', 's-days': '365', 's-det': false, 's-main': true,
+  's-crows': '', 's-days-p': '',
 };
+
+/// Tipo di reddito di un rigo del quadro C (sezione I, colonna 1; A = assimilati, N = senza detrazione).
+const cRowTypes = {
+  '2': 'Lavoro dipendente',
+  '1': 'Pensione',
+  'A': 'Redditi assimilati',
+  'N': 'Senza detrazione',
+};
+const _cKind = {'2': 'dipendente', '1': 'pensione', 'A': 'assimilato', 'N': 'nessuno'};
+const _kindC = {'dipendente': '2', 'pensione': '1', 'assimilato': 'A', 'nessuno': 'N'};
+
+/// Un rigo del quadro C: tipo di reddito, tempo determinato (solo lavoro), reddito.
+class CRow {
+  String t;
+  bool d;
+  String r;
+  CRow(this.t, {this.d = false, this.r = ''});
+  double get amount {
+    final v = double.tryParse(r.replaceAll(',', '.')) ?? 0;
+    return v.isFinite && v > 0 ? v : 0;
+  }
+
+  Map<String, Object?> toJson() => {'t': t, 'd': d, 'r': r};
+}
+
+/// Righi del quadro C dell'anno; i profili di prima hanno un solo reddito, che diventa il primo rigo.
+List<CRow> cRows(CalcProfile p) {
+  final raw = p.text('s-crows');
+  if (raw.isNotEmpty) {
+    try {
+      final l = jsonDecode(raw);
+      if (l is List && l.isNotEmpty) {
+        return [
+          for (final x in l)
+            if (x is Map)
+              CRow(cRowTypes.containsKey(x['t']) ? x['t'] as String : '2',
+                  d: x['d'] == true, r: x['r'] is String ? x['r'] as String : (x['r'] is num ? '${x['r']}' : ''))
+        ];
+      }
+    } catch (_) {}
+  }
+  return [CRow(_kindC[p.text('s-kind')] ?? '2', d: p.flag('s-det'), r: p.text('s-income'))];
+}
+
+/// Salva i righi e tiene allineati i campi di sempre (reddito totale, tipo del primo rigo, determinato).
+void setCRows(CalcProfile p, List<CRow> rows) {
+  p.f['s-crows'] = jsonEncode([for (final x in rows) x.toJson()]);
+  final tot = rows.fold(0.0, (a, x) => a + x.amount);
+  p.f['s-income'] = tot == 0 ? '' : '${round2(tot)}';
+  p.f['s-kind'] = _cKind[rows.isEmpty ? '2' : rows.first.t];
+  p.f['s-det'] = rows.any((x) => x.t == '2' && x.d);
+}
+
+/// Giorni del rigo C5: colonna 1 lavoro (anche per gli assimilati), colonna 2 pensione.
+/// Senza i giorni di pensione: tutto l'anno se c'è solo pensione (i profili di prima li tenevano nella colonna 1),
+/// altrimenti i giorni che restano dopo il lavoro (i periodi insieme si contano una volta sola).
+(int lav, int pens) cDays(CalcProfile p, List<CRow> rows) {
+  int day(String k) => (int.tryParse(p.text(k)) ?? 0).clamp(0, 365);
+  final l0 = day('s-days');
+  final lav = l0 == 0 ? 365 : l0;
+  final hasLav = rows.any((x) => x.t == '2' || x.t == 'A');
+  final pens = p.text('s-days-p').trim().isNotEmpty ? day('s-days-p') : (hasLav ? 365 - lav : lav);
+  return (lav, pens);
+}
+
+/// Parti con detrazione per il calcolo: una per tipo di reddito presente, ognuna con i suoi giorni.
+List<LavPart> cParts(CalcProfile p, List<CRow> rows) {
+  final (lav, pens) = cDays(p, rows);
+  return [
+    if (rows.any((x) => x.t == '2')) LavPart('dipendente', days: lav, det: rows.any((x) => x.t == '2' && x.d)),
+    if (rows.any((x) => x.t == '1') && pens > 0) LavPart('pensione', days: pens),
+    if (rows.any((x) => x.t == 'A')) LavPart('assimilato', days: lav),
+  ];
+}
 
 /// Dati del calcolo di un anno d'imposta.
 class CalcProfile {
@@ -220,8 +297,10 @@ CalcRun? runCalc(List<Expense> expenses, List<Person> people, CalcProfile prof, 
           .toList();
   final round = prof.flag('s-round');
   double r(double v) => round ? jsRound(v) : v;
+  final crows = cRows(prof);
   final parts = (
-    lav: r(prof.number('s-income')),
+    // ogni rigo del quadro C si arrotonda per conto suo, come nel modello
+    lav: round2(crows.fold(0.0, (a, x) => a + r(x.amount))),
     terr: r(prof.number('s-terr')),
     fabm: r(prof.number('s-fabm')),
     faba: r(prof.number('s-faba')),
@@ -231,7 +310,10 @@ CalcRun? runCalc(List<Expense> expenses, List<Person> people, CalcProfile prof, 
   final has = income > 0;
   if (docs.isEmpty && !has) return null;
   final days = (int.tryParse(prof.text('s-days')) ?? 0).clamp(0, 365);
+  final cp = cParts(prof, crows);
   final famiglia = Famiglia(
+    // nessuna parte (solo righi senza detrazione): si passa un tipo che non dà detrazione
+    parts: cp.isEmpty ? const [LavPart('nessuno')] : cp,
     kind: prof.text('s-kind'),
     days: days == 0 ? 365 : days,
     determinato: prof.flag('s-det'),
@@ -283,9 +365,16 @@ CalcRun? runCalc(List<Expense> expenses, List<Person> people, CalcProfile prof, 
 
 /// Formula della detrazione per lavoro o pensione, come la spiega la web app.
 String detrazioneLavoroSpiegata(Famiglia e, double t) {
+  final l = e.parts.isNotEmpty ? e.lav : null;
+  if (l != null && l.length > 1) return l.map((x) => _detrPartSpiegata(x, t)).join(' + ');
+  if (l != null && l.length == 1) return _detrPartSpiegata(l.first, t);
+  return _detrPartSpiegata(LavPart(e.kind ?? '', days: e.days, det: e.determinato), t);
+}
+
+String _detrPartSpiegata(LavPart x, double t) {
   String o(double v) => _eur(jsRound(v));
-  final a = e.kind;
-  if (a == null || a.isEmpty || a == 'nessuno') return 'nessuna detrazione da lavoro';
+  final a = x.kind;
+  if (a.isEmpty || a == 'nessuno') return 'nessuna detrazione da lavoro';
   final n = const {
     'dipendente': [15e3, 1955.0, 1910.0, 1190.0, 13e3, 1910.0],
     'pensione': [8500.0, 1955.0, 700.0, 1255.0, 19500.0, 700.0],
@@ -299,9 +388,9 @@ String detrazioneLavoroSpiegata(Famiglia e, double t) {
           : t <= 5e4
               ? '${o(n[5])} × (50.000 − ${o(t)}) / 22.000'
               : 'reddito oltre 50.000: 0';
-  final s = e.days ?? 365;
+  final s = x.days == null || x.days == 0 ? 365 : x.days!;
   if (s < 365) r += ' × $s/365 giorni';
-  if (a == 'dipendente' && t <= 15e3) r += ' (minimo ${e.determinato ? '1.380' : '690'})';
+  if (a == 'dipendente' && t <= 15e3) r += ' (minimo ${x.det ? '1.380' : '690'})';
   if (a == 'pensione' && t <= 8500) r += ' (minimo 713)';
   return r;
 }
@@ -375,7 +464,11 @@ List<Section730> schema730(CalcRun run, CalcProfile prof, int year, {bool all = 
   h('Riepilogo dei redditi');
   f(1, 'Redditi dominicali e agrari (righi 1-2, terreni)', b);
   f(3, 'Redditi dei fabbricati (altri immobili)', v);
-  f(4, 'Redditi di lavoro dipendente e assimilati${s.kind == 'pensione' ? ' (pensione)' : ''}', E, always: true);
+  f(
+      4,
+      'Redditi di lavoro dipendente e assimilati${s.lav.length == 1 && s.lav.first.kind == 'pensione' ? ' (pensione)' : ''}',
+      E,
+      always: true);
   f(5, 'Altri redditi', y);
   f(7, 'Reddito abitazione principale e pertinenze (non soggette a IMU)', w);
   h('Calcolo del reddito imponibile e dell’imposta lorda');
@@ -427,21 +520,30 @@ List<Section730> schema730(CalcRun run, CalcProfile prof, int year, {bool all = 
   ]);
   f(24, 'Detrazione per altri familiari a carico', L,
       sub: [if (s.altri != 0) ('${_num(s.altri)} × 750 × (80.000 − R)/80.000', null)]);
-  final N = s.kind == 'pensione'
-      ? 26
-      : s.kind == 'assimilato'
-          ? 27
-          : 25;
-  f(
-      N,
-      N == 25
-          ? 'Detrazione per redditi di lavoro dipendente'
-          : N == 26
-              ? 'Detrazione per redditi di pensione'
-              : 'Detrazione per redditi assimilati a quelli di lavoro dipendente e altri redditi',
-      k,
-      always: true,
-      sub: [(detrazioneLavoroSpiegata(s, z), null)]);
+  // una riga per ogni tipo di reddito del quadro C: 25 lavoro, 26 pensione, 27 assimilati
+  const rigo = {'dipendente': 25, 'pensione': 26, 'assimilato': 27};
+  const titolo = {
+    25: 'Detrazione per redditi di lavoro dipendente',
+    26: 'Detrazione per redditi di pensione',
+    27: 'Detrazione per redditi assimilati a quelli di lavoro dipendente e altri redditi',
+  };
+  final lp = [
+    for (final x in s.lav)
+      if (rigo.containsKey(x.kind)) x
+  ];
+  if (lp.length <= 1) {
+    final N = lp.isEmpty ? 25 : rigo[lp.first.kind]!;
+    f(N, titolo[N]!, k, always: true, sub: [(detrazioneLavoroSpiegata(s, z), null)]);
+  } else {
+    var rest = k;
+    for (final (idx, x) in lp.indexed) {
+      // l'ultima riga prende il resto, così la somma torna esattamente con il totale
+      final v = idx == lp.length - 1 ? rest : _p(detrazioneReddito(x.kind, z, x.days, x.det));
+      rest = round2(rest - v);
+      final N = rigo[x.kind]!;
+      f(N, titolo[N]!, v, always: true, sub: [(_detrPartSpiegata(x, z), null)]);
+    }
+  }
   final F = n.rows.where((e) => !e.ded && !e.tenth).toList();
   final U = n.rows.where((e) => e.tenth).toList();
   bool arr(SimRow e) => e.cat == 'RARR' || e.cat == 'E57';

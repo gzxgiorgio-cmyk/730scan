@@ -30,7 +30,7 @@ class CalcView extends StatefulWidget {
 }
 
 const _numFields = [
-  's-income', 's-days', 's-altri', 's-rit', 's-rit-d', 's-acc', 's-atr-r', 's-atr-c',
+  's-income', 's-days', 's-days-p', 's-altri', 's-rit', 's-rit-d', 's-acc', 's-atr-r', 's-atr-c',
   's-terr', 's-faba', 's-fabm', 's-areg', //
   's-acom',
 ];
@@ -38,6 +38,10 @@ const _numFields = [
 class _CalcViewState extends State<CalcView> {
   late CalcProfile prof;
   final ctl = <String, TextEditingController>{};
+
+  /// Righi del quadro C (lavoro e pensione separati) e le loro caselle del reddito.
+  var cRowsNow = <CRow>[];
+  final cCtl = <TextEditingController>[];
   final rate = TextEditingController();
   String person = '';
   bool showAll = false;
@@ -66,12 +70,32 @@ class _CalcViewState extends State<CalcView> {
     }
     rate.text = prof.text('s-rate');
     cuMsg = '';
+    _loadCRows();
+  }
+
+  void _loadCRows() {
+    cRowsNow = cRows(prof);
+    for (final c in cCtl) {
+      c.dispose();
+    }
+    cCtl
+      ..clear()
+      ..addAll([for (final x in cRowsNow) TextEditingController(text: x.r.replaceAll('.', ','))]);
+  }
+
+  void _saveCRows() {
+    setState(() => setCRows(prof, cRowsNow));
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () => store.saveProfile(prof));
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
     for (final c in ctl.values) {
+      c.dispose();
+    }
+    for (final c in cCtl) {
       c.dispose();
     }
     rate.dispose();
@@ -127,11 +151,16 @@ class _CalcViewState extends State<CalcView> {
     String s(double v) => v == 0 ? '' : _plain(v);
     final reddito = n('reddito');
     final com = round2(n('addComAcc') + n('addComSaldo'));
+    // la CU riempie il quadro C con un rigo; gli altri redditi si aggiungono con «Aggiungi rigo»
+    final pens = o['kind'] == 'pensione';
+    setCRows(target, [
+      CRow(const {'dipendente': '2', 'pensione': '1', 'assimilato': 'A'}[o['kind']] ?? '2',
+          d: o['determinato'] == true, r: _plain(reddito))
+    ]);
     target.f
-      ..['s-income'] = _plain(reddito)
-      ..['s-kind'] = o['kind']
-      ..['s-days'] = _plain(n('giorni'))
-      ..['s-det'] = o['determinato'] == true
+      ..['s-days'] = pens ? '' : _plain(n('giorni'))
+      ..['s-days-p'] = pens ? _plain(n('giorni')) : '';
+    target.f
       ..['s-rit'] = s(n('ritenute'))
       ..['s-acc'] = s(n('accIrpef'))
       ..['s-atr-r'] = s(round2(n('addReg')))
@@ -571,11 +600,166 @@ class _CalcViewState extends State<CalcView> {
         child: Text(q, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: p.primary)),
       );
 
+  /// Quadro C: un rigo per ogni reddito (tipo, tempo determinato o no, importo), il totale con le ritenute
+  /// e i giorni del rigo C5 per lavoro e pensione.
+  List<Widget> _quadroC(Palette p, double col) {
+    final rows = cRowsNow;
+    final tot = rows.fold(0.0, (a, x) => a + x.amount);
+    final hasLav = rows.any((x) => x.t == '2' || x.t == 'A');
+    final hasPens = rows.any((x) => x.t == '1');
+    final small = TextStyle(fontSize: 12, color: p.muted);
+    final (lavD, pensD) = cDays(prof, rows);
+    final over = hasLav && hasPens && prof.text('s-days-p').trim().isNotEmpty && lavD + pensD > 365;
+    Widget total() => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 11),
+          alignment: Alignment.centerRight,
+          decoration: BoxDecoration(color: p.raise, borderRadius: BorderRadius.circular(9)),
+          child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(tot == 0 ? '0' : euro(tot).replaceAll(' €', ''),
+                  style: TextStyle(fontFamily: fontMono, fontSize: 14, color: p.ink, fontWeight: FontWeight.w600))),
+        );
+    Widget typePick(int i) => PopupMenuButton<String>(
+          tooltip: 'Tipo di reddito',
+          initialValue: rows[i].t,
+          onSelected: (v) {
+            rows[i].t = v;
+            if (v != '2') rows[i].d = false;
+            _saveCRows();
+          },
+          itemBuilder: (_) => [
+            for (final e in cRowTypes.entries)
+              PopupMenuItem(
+                  value: e.key, child: Text(e.key == '2' || e.key == '1' ? '${e.value} (codice ${e.key})' : e.value)),
+          ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(18)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(cRowTypes[rows[i].t]!, style: TextStyle(fontSize: 12.5, color: p.ink, fontWeight: FontWeight.w600)),
+              Icon(Icons.arrow_drop_down, size: 18, color: p.muted),
+            ]),
+          ),
+        );
+    Widget detPick(int i) => Wrap(spacing: 4, children: [
+          for (final (v, t) in const [(false, 'Indeterminato'), (true, 'Determinato')])
+            ChoiceChip(
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              label: Text(t, style: const TextStyle(fontSize: 12)),
+              selected: rows[i].d == v,
+              onSelected: (_) {
+                rows[i].d = v;
+                _saveCRows();
+              },
+            ),
+        ]);
+    Widget amountCell(int i) => TextField(
+          controller: cCtl[i],
+          textAlign: TextAlign.right,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(fontFamily: fontMono, fontSize: 14),
+          decoration:
+              const InputDecoration(hintText: '0', contentPadding: EdgeInsets.symmetric(horizontal: 9, vertical: 9)),
+          onChanged: (v) {
+            rows[i].r = v.trim().replaceAll('.', '').replaceAll(',', '.');
+            _saveCRows();
+          },
+        );
+    Widget rigo(int i) => Container(
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.fromLTRB(8, 6, 4, 8),
+          decoration: BoxDecoration(
+            border: Border.all(color: p.line),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text('C${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.primary)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  typePick(i),
+                  if (rows[i].t == '2') detPick(i),
+                ]),
+              ),
+              if (rows.length > 1)
+                IconButton(
+                  tooltip: 'Togli il rigo C${i + 1}',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.close, size: 18, color: p.muted),
+                  onPressed: () {
+                    rows.removeAt(i);
+                    cCtl.removeAt(i).dispose();
+                    _saveCRows();
+                  },
+                ),
+            ]),
+            const SizedBox(height: 6),
+            Row(children: [
+              const SizedBox(width: 26),
+              Expanded(child: Text('Reddito (punti 1, 2 o 3 della CU)', style: small)),
+              const SizedBox(width: 8),
+              SizedBox(width: col > 0 ? col : 130, child: amountCell(i)),
+              const SizedBox(width: 6),
+            ]),
+          ]),
+        );
+    Widget days(String k, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: small),
+          const SizedBox(width: 6),
+          SizedBox(width: 64, child: _cell(k, hint: k == 's-days' ? '365' : '${cDays(prof, rows).$2}', integer: true)),
+        ]);
+    return [
+      _qRow(p, col,
+          q: 'C',
+          title: 'Lavoro o pensione',
+          sub: rows.length > 1 ? 'totale dei ${rows.length} righi' : null,
+          incomeW: total(),
+          rit: 's-rit'),
+      Padding(
+        padding: const EdgeInsets.only(left: 32, top: 2, bottom: 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < rows.length; i++) rigo(i),
+          Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (rows.length < 6)
+              TextButton.icon(
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                onPressed: () {
+                  rows.add(CRow(rows.any((x) => x.t == '1') ? '2' : (rows.any((x) => x.t == '2') ? '1' : '2')));
+                  cCtl.add(TextEditingController());
+                  _saveCRows();
+                },
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Aggiungi rigo'),
+              ),
+            if (hasLav || !hasPens) days('s-days', 'giorni lavoro (C5 col. 1)'),
+            if (hasPens) days('s-days-p', 'giorni pensione (C5 col. 2)'),
+          ]),
+          if (over)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                  'I giorni di lavoro e di pensione insieme non possono superare 365: '
+                  'i periodi in cui li hai avuti tutti e due si contano una volta sola.',
+                  style: TextStyle(fontSize: 12, color: p.bad)),
+            ),
+        ]),
+      ),
+    ];
+  }
+
   /// Riga di un quadro: lettera, nome, reddito e (se c'è) ritenute.
   /// Con [col] = 0 (schermi stretti) il nome sta sopra e le due caselle sotto, affiancate.
   /// Succede anche con il testo ingrandito dalle impostazioni.
   Widget _qRow(Palette p, double col,
-      {String? q, required String title, String? sub, required String income, String? rit, bool carried = false}) {
+      {String? q,
+      required String title,
+      String? sub,
+      String? income,
+      Widget? incomeW,
+      String? rit,
+      bool carried = false}) {
     if (col <= 0) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -600,7 +784,7 @@ class _CalcViewState extends State<CalcView> {
           Padding(
             padding: const EdgeInsets.only(left: 32),
             child: Row(children: [
-              Expanded(child: _cell(income)),
+              Expanded(child: incomeW ?? _cell(income!)),
               const SizedBox(width: 8),
               Expanded(child: rit == null ? const SizedBox.shrink() : _cell(rit)),
             ]),
@@ -625,7 +809,7 @@ class _CalcViewState extends State<CalcView> {
           ]),
         ),
         const SizedBox(width: 6),
-        SizedBox(width: col, child: _cell(income)),
+        SizedBox(width: col, child: incomeW ?? _cell(income!)),
         const SizedBox(width: 6),
         SizedBox(
           width: col,
@@ -670,7 +854,6 @@ class _CalcViewState extends State<CalcView> {
         // colonne affiancate solo se il nome del quadro ci sta comodo (conta anche la dimensione del testo)
         final wideCol = box.maxWidth < 480 ? 104.0 : 120.0;
         final col = box.maxWidth - 32 - 2 * wideCol - 12 >= MediaQuery.textScalerOf(context).scale(150) ? wideCol : 0.0;
-        final kindLabel = kinds[prof.text('s-kind')] ?? 'Dipendente';
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Kicker('Redditi e ritenute ${widget.year}', color: p.primary),
@@ -737,49 +920,7 @@ class _CalcViewState extends State<CalcView> {
             _qRow(p, col, q: 'B', title: 'Fabbricati', sub: 'altri immobili', income: 's-faba', carried: true),
             _qRow(p, col, title: 'Prima casa e pertinenze', income: 's-fabm', carried: true),
           ],
-          _qRow(p, col, q: 'C', title: 'Lavoro o pensione', income: 's-income', rit: 's-rit'),
-          Padding(
-            padding: const EdgeInsets.only(left: 32, bottom: 4),
-            child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              SizedBox(
-                width: 112,
-                child: Row(children: [
-                  Text('giorni', style: TextStyle(fontSize: 12, color: p.muted)),
-                  const SizedBox(width: 6),
-                  Expanded(child: _cell('s-days', hint: '365', integer: true)),
-                ]),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Tipo di reddito',
-                initialValue: prof.text('s-kind'),
-                onSelected: (v) => _set('s-kind', v),
-                itemBuilder: (_) => [
-                  for (final e in const {
-                    'dipendente': 'Lavoro dipendente',
-                    'pensione': 'Pensione',
-                    'assimilato': 'Redditi assimilati',
-                    'nessuno': 'Altro',
-                  }.entries)
-                    PopupMenuItem(value: e.key, child: Text(e.value)),
-                ],
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(18)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(kindLabel, style: TextStyle(fontSize: 12.5, color: p.ink)),
-                    Icon(Icons.arrow_drop_down, size: 18, color: p.muted),
-                  ]),
-                ),
-              ),
-              FilterChip(
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                label: const Text('Tempo determinato', style: TextStyle(fontSize: 12.5)),
-                selected: prof.flag('s-det'),
-                onSelected: (v) => _set('s-det', v),
-              ),
-            ]),
-          ),
+          ..._quadroC(p, col),
           if (_hasQ('D'))
             _qRow(p, col,
                 q: 'D', title: 'Altri redditi', sub: 'es. lavoro occasionale', income: 's-altri', rit: 's-rit-d'),

@@ -188,6 +188,15 @@ double detrazioneConiuge(double e) {
 double detrazioneAscendente(double e) => e >= 8e4 ? 0 : round2(750 * r4((8e4 - e) / 8e4));
 double detrazioneFiglio(double e) => e >= 8e4 ? 0 : round2(950 * r4((8e4 - e) / 8e4));
 
+/// Una parte dei redditi del quadro C con la sua detrazione: lavoro dipendente (giorni del rigo C5 col. 1),
+/// pensione (giorni del rigo C5 col. 2) o redditi assimilati. Le detrazioni si sommano, ognuna sui suoi giorni.
+class LavPart {
+  final String kind; // dipendente, pensione, assimilato
+  final int? days;
+  final bool det; // lavoro a tempo determinato (detrazione minima 1.380 invece di 690)
+  const LavPart(this.kind, {this.days, this.det = false});
+}
+
 /// Situazione familiare e lavorativa per le detrazioni di base.
 class Famiglia {
   final String? kind; // dipendente, pensione, assimilato, nessuno
@@ -197,7 +206,11 @@ class Famiglia {
   final double? figliW; // figli × mesi/12 × quota
   final double figli21, quotaFigli;
   final double altri;
+
+  /// Più righi del quadro C (lavoro e pensione insieme): se vuoto vale [kind] con [days] e [determinato].
+  final List<LavPart> parts;
   const Famiglia({
+    this.parts = const [],
     this.kind,
     this.days,
     this.determinato = false,
@@ -207,6 +220,10 @@ class Famiglia {
     this.quotaFigli = 100,
     this.altri = 0,
   });
+
+  List<LavPart> get lav => parts.isNotEmpty
+      ? parts
+      : [if (kind != null && kind!.isNotEmpty && kind != 'nessuno') LavPart(kind!, days: days, det: determinato)];
 }
 
 class DetrazioniBase {
@@ -219,12 +236,14 @@ class DetrazioniBase {
 DetrazioniBase detrazioniBase(double e, Famiglia? fam, bool round) {
   final t = fam ?? const Famiglia();
   double i(double x) => round ? _jsMathRound(x) : round2(x);
-  final o = detrazioneReddito(t.kind, e, t.days, t.determinato);
+  final o = round2(t.lav.fold(0.0, (a, x) => a + detrazioneReddito(x.kind, e, x.days, x.det)));
   final n = t.coniuge ? detrazioneConiuge(e) : 0.0;
   final r = (t.figliW ?? t.figli21 * ((t.quotaFigli == 0 ? 100 : t.quotaFigli) / 100)) * detrazioneFiglio(e);
   final s = t.altri * detrazioneAscendente(e);
   var l = 0.0;
-  if (t.kind == 'dipendente' && e > 2e4 && e <= 4e4) l = e <= 32e3 ? 1e3 : round2(1e3 * r4((4e4 - e) / 8e3));
+  if (t.lav.any((x) => x.kind == 'dipendente') && e > 2e4 && e <= 4e4) {
+    l = e <= 32e3 ? 1e3 : round2(1e3 * r4((4e4 - e) / 8e3));
+  }
   final c = i(o), d = i(n), u = i(r), p = i(s), m = i(l);
   return DetrazioniBase(c, d, u, p, m, round2(c + d + u + p + m));
 }
@@ -249,8 +268,9 @@ double? riordinoMax(double? e, int figli, bool disabile) {
 }
 
 double trattamentoIntegrativo(double e, double t, DetrazioniBase a, Famiglia? fam) {
-  final i = fam ?? const Famiglia();
-  if (i.kind != 'dipendente' && i.kind != 'assimilato') return 0;
+  final w = (fam ?? const Famiglia()).lav.where((x) => x.kind == 'dipendente' || x.kind == 'assimilato');
+  if (w.isEmpty) return 0;
+  final i = w.first;
   if (e <= 15e3) {
     final d = math.min(1, (i.days == null || i.days == 0 ? 365 : i.days!) / 365);
     return t > a.lavoro - 75 * d ? 1200 : 0;

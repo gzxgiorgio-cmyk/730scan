@@ -22,6 +22,12 @@ for (let k = 0; k < 400; k++) {
   const fam = { kind: pick(['dipendente', 'pensione', 'assimilato', 'nessuno']), days: pick([365, 180, 0, 300]),
     determinato: rnd() < 0.3, coniuge: rnd() < 0.4, figliW: pick([0, 0.5, 1, 1.5, 2.25]), figli21: 0, quotaFigli: 100,
     altri: pick([0, 0, 1, 2]) };
+  // più righi del quadro C: lavoro e pensione insieme, ognuno con i suoi giorni
+  if (k % 4 === 3) {
+    const dl = pick([365, 200, 120, 0]);
+    fam.parts = [{ kind: 'dipendente', days: dl, det: rnd() < 0.4 },
+      { kind: pick(['pensione', 'assimilato']), days: pick([365 - dl, 165, 0]), det: false }];
+  }
   const opt = { year: pick([2024, 2025, 2026, 2027]), round: rnd() < 0.5, regione: pick(['', 'piemonte']), rate,
     abitRedd: rnd() < 0.3 ? money(1200) : 0, abitPrincipale: rnd() < 0.7, famiglia: fam,
     figliTot: pick([0, 1, 2, 3]), figlioDisabile: rnd() < 0.1, addReg: pick([0, 1.23, 1.73, 3.33]),
