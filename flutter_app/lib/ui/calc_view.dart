@@ -619,6 +619,18 @@ class _CalcViewState extends State<CalcView> {
               child: Text(tot == 0 ? '0' : euro(tot).replaceAll(' €', ''),
                   style: TextStyle(fontFamily: fontMono, fontSize: 14, color: p.ink, fontWeight: FontWeight.w600))),
         );
+    Widget chip(String text, {bool strong = false}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(18)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+                child: Text(text,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12.5, color: p.ink, fontWeight: strong ? FontWeight.w600 : FontWeight.w500))),
+            Icon(Icons.arrow_drop_down, size: 18, color: p.muted),
+          ]),
+        );
     Widget typePick(int i) => PopupMenuButton<String>(
           tooltip: 'Tipo di reddito',
           initialValue: rows[i].t,
@@ -632,28 +644,21 @@ class _CalcViewState extends State<CalcView> {
               PopupMenuItem(
                   value: e.key, child: Text(e.key == '2' || e.key == '1' ? '${e.value} (codice ${e.key})' : e.value)),
           ],
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(18)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(cRowTypes[rows[i].t]!, style: TextStyle(fontSize: 12.5, color: p.ink, fontWeight: FontWeight.w600)),
-              Icon(Icons.arrow_drop_down, size: 18, color: p.muted),
-            ]),
-          ),
+          child: chip(cRowTypes[rows[i].t]!, strong: true),
         );
-    Widget detPick(int i) => Wrap(spacing: 4, children: [
-          for (final (v, t) in const [(false, 'Indeterminato'), (true, 'Determinato')])
-            ChoiceChip(
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              label: Text(t, style: const TextStyle(fontSize: 12)),
-              selected: rows[i].d == v,
-              onSelected: (_) {
-                rows[i].d = v;
-                _saveCRows();
-              },
-            ),
-        ]);
+    Widget detPick(int i) => PopupMenuButton<bool>(
+          tooltip: 'Contratto',
+          initialValue: rows[i].d,
+          onSelected: (v) {
+            rows[i].d = v;
+            _saveCRows();
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: false, child: Text('Tempo indeterminato')),
+            PopupMenuItem(value: true, child: Text('Tempo determinato')),
+          ],
+          child: chip(rows[i].d ? 'Determinato' : 'Indeterminato'),
+        );
     Widget amountCell(int i) => TextField(
           controller: cCtl[i],
           textAlign: TextAlign.right,
@@ -698,7 +703,7 @@ class _CalcViewState extends State<CalcView> {
             const SizedBox(height: 6),
             Row(children: [
               const SizedBox(width: 26),
-              Expanded(child: Text('Reddito (punti 1, 2 o 3 della CU)', style: small)),
+              Expanded(child: Text('Reddito', style: small)),
               const SizedBox(width: 8),
               SizedBox(width: col > 0 ? col : 130, child: amountCell(i)),
               const SizedBox(width: 6),
@@ -720,6 +725,13 @@ class _CalcViewState extends State<CalcView> {
       Padding(
         padding: const EdgeInsets.only(left: 32, top: 2, bottom: 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+                'Un rigo per ogni CU o reddito: tipo (codice 2 lavoro dipendente, 1 pensione), contratto e reddito '
+                '(punti 1, 2 o 3 della CU).',
+                style: small),
+          ),
           for (var i = 0; i < rows.length; i++) rigo(i),
           Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (rows.length < 6)
