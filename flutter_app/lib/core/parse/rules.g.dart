@@ -530,7 +530,7 @@ const CAT_META = <String, CatMeta>{
     "E27 - Previdenza complementare (fondi pensione, PIP, PEPP)",
     "ded",
     "Deduzione dal reddito (Sezione II)",
-    "Limite 5.164,57 EUR per il 2025, comprensivo dei versamenti del datore. Se i contributi passano dal datore usa i punti 412 e 413 della CU; se hai versato direttamente al fondo indica l'importo versato.",
+    "Limite 5.164,57 EUR fino al 2025 e 5.300 EUR dal 2026, comprensivo dei versamenti del datore. Se i contributi passano dal datore usa i punti 412 e 413 della CU; se hai versato direttamente al fondo indica l'importo versato.",
   ),
   "E28": CatMeta(
     "E28 - Previdenza complementare, lavoratori di prima occupazione dopo il 2007",

@@ -90,12 +90,19 @@ class YearRules {
   final double e41Main, e41Other;
   final double arredoCap;
   final bool clawback440;
-  const YearRules(this.year, this.aliq2, this.e41Main, this.e41Other, this.arredoCap, this.clawback440);
+
+  /// Tetto unico della previdenza complementare (E27, E28, E30): 5.300 euro dal 2026 (L. 199/2025, c. 201).
+  final double prevCap;
+  const YearRules(this.year, this.aliq2, this.e41Main, this.e41Other, this.arredoCap, this.clawback440,
+      [this.prevCap = 5164.57]);
 }
+
+String _euroCap(double v) => v == 5300 ? '5.300' : '5.164,57';
 
 YearRules yearRules(int? y) {
   final e = (y == null || y == 0) ? 2025 : y;
-  return YearRules(e, e >= 2026 ? 0.33 : 0.35, e >= 2027 ? 0.36 : 0.5, e >= 2027 ? 0.3 : 0.36, 5e3, e >= 2026);
+  return YearRules(e, e >= 2026 ? 0.33 : 0.35, e >= 2027 ? 0.36 : 0.5, e >= 2027 ? 0.3 : 0.36, 5e3, e >= 2026,
+      e >= 2026 ? 5300 : 5164.57);
 }
 
 List<String> yearNotes(int y) {
@@ -105,6 +112,7 @@ List<String> yearNotes(int y) {
     'IRPEF: 23% fino a 28.000, ${a(t.aliq2)} da 28.000 a 50.000, 43% oltre.',
     "Ristrutturazioni (spese dell'anno): ${a(t.e41Main)} sull'abitazione principale, ${a(t.e41Other)} sulle altre, "
         'tetto 96.000 euro, in 10 rate.',
+    'Previdenza complementare (E27, E28, E30): deducibile fino a ${_euroCap(t.prevCap)} euro in tutto.',
     "Bonus mobili (spese dell'anno): 50% su un massimo di 5.000 euro, in 10 rate, solo con lavori di "
         "ristrutturazione iniziati dall'anno prima.",
   ];
@@ -113,7 +121,7 @@ List<String> yearNotes(int y) {
   }
   if (y == 2026) {
     i.add('Novità 2026 rispetto al 2025: seconda aliquota IRPEF dal 35% al 33%; abbattimento di 440 euro oltre '
-        '200.000; detrazioni da lavoro e ulteriore detrazione 20.000-40.000 confermate. Regole ricavate da fonti di '
+        '200.000; previdenza complementare deducibile fino a 5.300 euro (prima 5.164,57); detrazioni da lavoro e ulteriore detrazione 20.000-40.000 confermate. Regole ricavate da fonti di '
         'stampa sulla legge di bilancio 2026: confrontale con le istruzioni del 730/2027 appena escono.');
   }
   if (y == 2025) i.add('Regole del 730/2026 (redditi 2025), verificate sulle istruzioni ufficiali e sul tuo 730.');
@@ -553,7 +561,8 @@ SimResult simulate730(List<SimDoc> docs, double? income, SimOptions a) {
     } else if (rule.cap != null) {
       if (rule.group != null) {
         final used = p[rule.group!] ?? 0;
-        final left = math.max(0, rule.cap! - used);
+        final gcap = rule.group == 'prev' ? n.prevCap : rule.cap!;
+        final left = math.max(0, gcap - used);
         final take = math.min(rr, left).toDouble();
         p[rule.group!] = used + take;
         if (take < rr) fl.add('oltre il tetto');
@@ -566,7 +575,8 @@ SimResult simulate730(List<SimDoc> docs, double? income, SimOptions a) {
     final rate = e == 'E41'
         ? (a.abitPrincipale ? n.e41Main : n.e41Other)
         : (rule.rateMain != null && a.abitPrincipale ? rule.rateMain! : rule.rate);
-    u.add(SimRow(e, null, round2(l[e]!), rule.ded ? i(rr) : round2(rr), rule.ded, rate, rule.tenth, rule.note, fl));
+    u.add(SimRow(e, null, round2(l[e]!), rule.ded ? i(rr) : round2(rr), rule.ded, rate, rule.tenth,
+        rule.group == 'prev' ? rule.note.replaceAll('5.164,57', _euroCap(n.prevCap)) : rule.note, fl));
   }
   for (final e in a.rate) {
     final v = math.max(0, e.spesa).toDouble();

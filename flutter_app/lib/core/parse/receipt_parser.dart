@@ -1680,7 +1680,7 @@ ParsedDocument parseDocument(
     if (ad.isNotEmpty) {
       m = _max(ad.map((x) => x.v));
       if (p == null || m > p) p = m;
-      g = "Quota a carico dell'aderente. Nel limite di 5.164,57 EUR concorre anche il versamento del datore; se i contributi passano dal datore usa i punti 412 e 413 della CU.";
+      g = "Quota a carico dell'aderente. Nel limite (5.164,57 EUR fino al 2025, 5.300 EUR dal 2026) concorre anche il versamento del datore; se i contributi passano dal datore usa i punti 412 e 413 della CU.";
     } else if (p != null) {
       g = "Importo dei versamenti: se parte è passata dal datore usa i punti 412 e 413 della CU; se hai versato direttamente al fondo indica l'importo versato.";
     }
