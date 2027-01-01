@@ -44,7 +44,8 @@ const SIM_RULES = <String, SimRule>{
   'E8-16': SimRule(rate: 0.19, cap: 210, per: true, ageMin: 5, ageMax: 18, note: 'fino a 210 EUR per ragazzo'),
   'E8-17': SimRule(rate: 0.19, cap: 1e3, note: 'fino a 1.000 EUR'),
   'E8-18': SimRule(rate: 0.19, cap: 2633, note: 'fino a 2.633 EUR'),
-  'E8-29': SimRule(rate: 0.19, cap: 550, franchigia: true, note: 'fino a 550 EUR, oltre la franchigia di 129,11 EUR'),
+  'E8-29':
+      SimRule(rate: 0.19, cap: 550, franchigia: true, note: 'spesa fino a 550 EUR, oltre la franchigia di 129,11 EUR'),
   'E8-33': SimRule(rate: 0.19, cap: 632, per: true, note: 'fino a 632 EUR per figlio'),
   'E8-36': SimRule(rate: 0.19, cap: 530, group: 'ass', note: 'fino a 530 EUR (tetto unico con cod. 51)'),
   'E8-51': SimRule(rate: 0.19, cap: 530, group: 'ass', note: 'fino a 530 EUR (tetto unico con cod. 36)'),
@@ -547,6 +548,11 @@ SimResult simulate730(List<SimDoc> docs, double? income, SimOptions a) {
     var rr = l[e]!;
     final fl = <String>[];
     if (rule.franchigia) {
+      // il tetto vale sulla spesa e la franchigia si toglie da lì (veterinarie: al massimo 550 - 129,11)
+      if (rule.cap != null && rule.group == null && !rule.per && rr > rule.cap!) {
+        rr = rule.cap!;
+        fl.add('oltre il tetto');
+      }
       rr = math.max(0, rr - FRANCHIGIA);
       fl.add('franchigia ${FRANCHIGIA.toStringAsFixed(2).replaceAll('.', ',')}');
     }
