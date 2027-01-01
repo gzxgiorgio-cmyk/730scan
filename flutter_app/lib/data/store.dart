@@ -312,6 +312,14 @@ class Store extends ChangeNotifier {
 
   String personName(String cf) => personByCf(cf)?.label ?? '';
 
+  /// Anno da cui partire: quello in corso se ha già documenti, altrimenti l'ultimo che ne ha
+  /// (a inizio anno i documenti sono tutti dell'anno prima: non si apre su un elenco vuoto).
+  int get startYear {
+    final now = DateTime.now().year;
+    if (expenses.isEmpty || expenses.any((e) => e.fiscalYear == now)) return now;
+    return expenses.map((e) => e.fiscalYear).reduce((a, b) => a > b ? a : b);
+  }
+
   List<int> get years {
     final s = expenses.map((e) => e.fiscalYear).toSet()..add(DateTime.now().year);
     return s.toList()..sort((a, b) => b - a);

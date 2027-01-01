@@ -29,7 +29,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int tab = 0; // 0 documenti, 1 report, 2 persone, 3 altro
-  late int year = widget.store.years.first;
+  late int year = widget.store.startYear;
   String? selectedId; // documento aperto nel pannello di destra (PC)
   String? scanning; // foto in lettura nel pannello di destra (PC)
   bool scanningHand = false; // la foto in lettura è scritta a mano
