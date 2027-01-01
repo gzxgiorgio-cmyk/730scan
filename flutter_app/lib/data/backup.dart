@@ -146,7 +146,6 @@ BackupContent readBackup(String text, {String? password, int? fallbackYear}) {
   if (docs.length > 20000 || ppl.length > 200) throw const FormatException('file troppo grande');
 
   final cfRe = RegExp(r'^[A-Z0-9]{16}$'), dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
-  final imgRe = RegExp(r'^data:image/(jpeg|png|webp|gif);base64,(.+)$', dotAll: true);
   final year = fallbackYear ?? DateTime.now().year;
   final expenses = <Expense>[];
   final images = <String, (Uint8List, String)>{};
@@ -191,13 +190,8 @@ BackupContent readBackup(String text, {String? password, int? fallbackYear}) {
       proposed: Expense.fieldsFromJson(d['proposed']),
       learned: Expense.fieldsFromJson(d['learned']),
     ));
-    final m = d['image'] is String ? imgRe.firstMatch(d['image'] as String) : null;
-    if (m != null) {
-      try {
-        images[id] =
-            (base64.decode(m.group(2)!.replaceAll(RegExp(r'\s'), '')), m.group(1) == 'jpeg' ? 'jpg' : m.group(1)!);
-      } catch (_) {}
-    }
+    final img = d['image'] is String ? dataImage(d['image'] as String) : null;
+    if (img != null) images[id] = img;
   }
   final people = <Person>[];
   for (final p in ppl) {
@@ -230,6 +224,26 @@ Uint8List? readImageFile(Expense e) {
   if (f == null || f.isEmpty) return null;
   try {
     return File(f).readAsBytesSync();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Foto nel backup: «data:image/jpeg;base64,...». Si legge senza espressioni regolari: su foto di milioni di
+/// caratteri un'espressione come `(.+)$` esaurisce la memoria del motore e l'app si ferma con «Stack Overflow».
+(Uint8List, String)? dataImage(String s) {
+  const pre = 'data:image/';
+  if (!s.startsWith(pre)) return null;
+  final k = s.indexOf(';base64,', pre.length);
+  if (k < 0 || k > pre.length + 8) return null;
+  final mime = s.substring(pre.length, k);
+  if (!const {'jpeg', 'png', 'webp', 'gif'}.contains(mime)) return null;
+  var b = s.substring(k + 8);
+  // spazi e a capo (alcuni programmi spezzano le righe) si tolgono carattere per carattere
+  if (b.codeUnits.any((c) => c <= 32)) b = String.fromCharCodes(b.codeUnits.where((c) => c > 32));
+  if (b.isEmpty) return null;
+  try {
+    return (base64.decode(b), mime == 'jpeg' ? 'jpg' : mime);
   } catch (_) {
     return null;
   }
